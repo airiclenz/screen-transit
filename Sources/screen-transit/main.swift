@@ -33,7 +33,7 @@ if arguments.contains("--help") {
 }
 
 if arguments.contains("--init") {
-    InitService.run()
+    InitService.run(reset: arguments.contains("--reset"))
 }
 
 if arguments.contains("--doctor") {
@@ -65,14 +65,16 @@ if arguments.contains("--list-displays") {
     exit(0)
 }
 
-if let testIndex = arguments.firstIndex(of: "--test") {
-    guard testIndex + 2 < arguments.count,
-          let display = Int(arguments[testIndex + 1]),
-          let input = Int(arguments[testIndex + 2]) else {
+if arguments.contains("--test") {
+    guard let test = CLIArguments.parseTest(arguments) else {
         print("Usage: screen-transit --test <display> <input>")
         print("Example: screen-transit --test 1 15")
+        print("  display must be >= 1, input must be 0–255")
         exit(1)
     }
+
+    let display = test.display
+    let input = test.input
 
     print("Sending DDC/CI: display \(display) → input \(input)...")
     let isSuccessful = ddcService.setInput(

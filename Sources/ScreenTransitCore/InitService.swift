@@ -58,10 +58,9 @@ public enum InitService {
     /// sign this binary. With `--reset` also passed, purges any existing
     /// cert(s) first — used to recover from a stale cert that triggers a
     /// "codesign wants to access key" popup on every brew upgrade.
-    /// Exits 0 on success, non-zero on failure.
-    public static func run() -> Never {
-        let isReset = CommandLine.arguments.contains("--reset")
-
+    /// Exits 0 on success, non-zero on failure. The caller decides whether
+    /// this is a reset run — argument parsing lives in `main.swift`, not here.
+    public static func run(reset isReset: Bool) -> Never {
         print("screen-transit init\(isReset ? " (reset)" : "")")
         print("===================")
         print("")

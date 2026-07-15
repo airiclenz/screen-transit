@@ -647,9 +647,15 @@ every display number is off by one and VCP writes target the embedded panel's pr
 **Acceptance:** embedded proxies excluded; manual checklist entry 2 scheduled for a
 docked-MacBook confirmation.
 
-## 12. Testable CLI arguments module; fix the `--test` crash
+## 12. Testable CLI arguments module; fix the `--test` crash — ✅ DONE (2026-07-15)
 
 Depends on item 1.
+
+NOTES (2026-07-15): The item's step 2 says "on nil print the usage line and
+exit(1)"; the on-nil branch prints the original two usage lines plus a third
+constraint hint ("display must be >= 1, input must be 0–255") carried over from
+the backup wiring being ported in step 1 (commit `5b2ebe3`). It directly explains
+the `--test 1 -1` rejection the item fixes. No other deviation.
 
 **Source:** architecture review candidate 7 (Worth exploring); code review Medium —
 "`--test` crashes on negative input codes and accepts out-of-range ones"
