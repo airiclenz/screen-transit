@@ -233,11 +233,13 @@ Implements `EventSource` with `sourceType = "bluetooth"`. Responsibilities:
 
 - On `start()`:
   - Register class-level connect notification via `IOBluetoothDevice.register(forConnectNotifications:selector:)`. Apple's API replays already-connected devices synchronously into the selector during this call, so we see the current Bluetooth fleet immediately.
-  - If `disconnectIdentifiers` (the set of MACs referenced by `trigger: disconnect` rules) is non-empty, seed `lastConnectedState` from current `isConnected()` values and start a 1 s `Timer.scheduledTimer`.
-- On a connect callback: normalise the device's MAC, log it, forward to the delegate, and update `lastConnectedState[identifier] = true` if the device is in `disconnectIdentifiers` (so a fresh connect doesn't get misread as a stale disconnect by the next poll).
-- On every poll tick: for each watched identifier, look up the matching paired device, read `isConnected()`, and synthesise a `disconnect` delegate call on a `true → false` transition.
+  - If `disconnectIdentifiers` (the set of MACs referenced by `trigger: disconnect` rules) is non-empty, seed `lastConnectedState` (via `seedDisconnectBaseline()`) from current connection state and start a 1 s `Timer.scheduledTimer` whose callback delegates to `pollTick()`.
+- On a connect callback: the `@objc` selector keeps only the `IOBluetoothDevice` unwrapping and delegates to `handleConnect(identifier:name:)`, which normalises the MAC, logs it, forwards to the delegate, and updates `lastConnectedState[identifier] = true` if the device is in `disconnectIdentifiers` (so a fresh connect doesn't get misread as a stale disconnect by the next poll).
+- On every poll tick (`pollTick()`): for each watched identifier, read connection state through the seam and synthesise a `disconnect` delegate call on a `true → false` transition.
 
-The class is kept alive by a strong reference in `main.swift`. `IOBluetoothUserNotification` requires the registrant to outlive the registration; if `BluetoothEventSource` were deallocated, notifications would silently stop.
+**Connection State seam.** The one impure input — "is this watched device currently connected?" — is read through the injected `ConnectionStateReading` protocol (`isConnected(_:) -> Bool`). Production uses `IOBluetoothConnectionStateReader`, which resolves the identifier against `IOBluetoothDevice.pairedDevices()` and reads `isConnected()`; tests inject a scripted fake returning per-identifier sequences. The reader defaults in `init`, so `main.swift` constructs the source unchanged. Because `seedDisconnectBaseline()`, `handleConnect(identifier:name:)`, and `pollTick()` are all internal and free of IOBluetooth, `BluetoothEventSourceTests` drives the true → false disconnect logic with no Timer and no Bluetooth hardware — never calling the real `start()`.
+
+**Lifetime invariant and teardown.** `IOBluetoothUserNotification` holds an *unsafe* target reference to the source: the registrant must outlive the registration, or a delivered notification is a use-after-free, not merely a leak. The source is kept alive by a strong reference in `main.swift`, and `stop()` (added to the `EventSource` protocol) makes the teardown explicit — it invalidates the poll timer and calls `connectNotification.unregister()`, is idempotent, and is invoked from `deinit`, so the registration can never outlive the object. After `stop()`, `pollTick()` emits nothing.
 
 ### SwitchOrchestrator.swift
 

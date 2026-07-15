@@ -73,6 +73,7 @@ final class SwitchOrchestratorTests: CoreTestCase {
         }
 
         func start() {}
+        func stop() {}
     }
 
     // -------------------------------------------------------------------------

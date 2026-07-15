@@ -38,4 +38,10 @@ public protocol EventSource: AnyObject {
     // -------------------------------------------------------------------------
     /// Begins monitoring for device events.
     func start()
+
+    // -------------------------------------------------------------------------
+    /// Stops monitoring and releases any OS registrations and timers held since
+    /// `start()`. Must be idempotent: calling it more than once (or without a
+    /// prior `start()`) is safe.
+    func stop()
 }

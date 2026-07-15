@@ -531,9 +531,21 @@ DispatchWorkItem!` box holding the item itself, leaking one item per event forev
 **Acceptance:** all four storm tests pass deterministically (no sleeps); ADR-0001
 exists; TDD wording matches the implemented contract.
 
-## 10. Connection-state seam + `stop()` teardown for the Bluetooth Event Source
+## 10. Connection-state seam + `stop()` teardown for the Bluetooth Event Source — ✅ DONE (2026-07-15)
 
 Depends on items 1 and 8 (test doubles).
+
+NOTES (2026-07-15): Per the step-4 judgment call, tests seed via a split `start()`
+rather than a `testable start` flag: the IOBluetooth `register(...)` call stays in
+`start()`, and the baseline-seeding loop is extracted into an internal
+`seedDisconnectBaseline()` that tests call directly (no Timer, no registration),
+then advance the machine with `pollTick()`. The `ConnectionStateReading` protocol and
+its production `IOBluetoothConnectionStateReader` adapter live in
+`BluetoothEventSource.swift` (co-located with the source that owns them, matching the
+`InputSwitching`/`DelayScheduler` seam style). The "stop() → pollTick emits nothing"
+acceptance is enforced by a private `isStopped` flag that `pollTick()` guards on, since
+`stop()` in tests has no live Timer/notification to invalidate. `SwitchOrchestratorTests`'
+`FakeEventSource` gained an empty `stop()` to satisfy the widened `EventSource` protocol.
 
 **Source:** architecture review candidate 4 (Strong, fresh design); code review
 Medium — "No teardown path" (`BluetoothEventSource.swift:20,27,112-118`); code

@@ -20,6 +20,11 @@ A module that observes device events and reports (device, Trigger) pairs to the
 Switch Orchestrator. Bluetooth is the only adapter today.
 _Avoid_: watcher, listener, monitor
 
+**Connection State**:
+The interface through which the Bluetooth Event Source reads whether a watched
+device is currently connected. Adapters: IOBluetooth in production, a scripted
+fake in tests.
+
 **Switch Orchestrator**:
 The module that matches reported events against Rules and schedules each matching
 Input Switch after the Delay Window.
