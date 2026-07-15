@@ -116,4 +116,124 @@ final class ConfigTests: CoreTestCase {
             XCTAssertEqual(rule.trigger, testCase.expected)
         }
     }
+
+    // -------------------------------------------------------------------------
+    /// The fail-fast contract (item 5): a single invalid field fails the *whole*
+    /// load rather than silently dropping the offending Rule. Each case is an
+    /// otherwise-valid single-Rule config with exactly one defect.
+    func testParse_InvalidRule_FailsTheEntireLoad() {
+        let tabIndented = [
+            "rules:",
+            "  - name: Tabbed",
+            "\tdevice_id: AA:BB:CC:DD:EE:FF",
+            "    display: 1",
+            "    input: 15",
+            "    trigger: connect",
+        ].joined(separator: "\n")
+
+        let cases: [(label: String, yaml: String)] = [
+            ("misspelled trigger", ruleYAML(trigger: "conect")),
+            ("non-positive display", ruleYAML(display: "0")),
+            ("out-of-range input", ruleYAML(input: "256")),
+            ("malformed MAC", ruleYAML(deviceID: "AA:BB:CC:DD:EE")),
+            ("unknown source", ruleYAML(source: "bluetoth")),
+            ("tab indentation", tabIndented),
+        ]
+
+        for testCase in cases {
+            XCTAssertNil(
+                ConfigLoader.parse(testCase.yaml),
+                "expected '\(testCase.label)' to fail the load"
+            )
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    /// Two Rules that share a `name` collide in the Switch Orchestrator's
+    /// debounce keying, so a duplicate name is a config error, not a silent
+    /// drop — the whole load fails.
+    func testParse_DuplicateRuleNames_FailsTheLoad() {
+        let yaml = [
+            "rules:",
+            "  - name: Shared",
+            "    device_id: AA:BB:CC:DD:EE:FF",
+            "    display: 1",
+            "    input: 15",
+            "    trigger: connect",
+            "  - name: Shared",
+            "    device_id: 11:22:33:44:55:66",
+            "    display: 2",
+            "    input: 17",
+            "    trigger: disconnect",
+        ].joined(separator: "\n")
+
+        XCTAssertNil(ConfigLoader.parse(yaml))
+    }
+
+    // -------------------------------------------------------------------------
+    /// Sequence items written at column 0 (`- name:` flush against the `rules:`
+    /// key) are a common, legal YAML style and must parse, not be swallowed as
+    /// top-level lines.
+    func testParse_ZeroIndentSequenceItems_ParseCorrectly() {
+        let yaml = [
+            "rules:",
+            "- name: Flat",
+            "  device_id: aa:bb:cc:dd:ee:ff",
+            "  display: 3",
+            "  input: 15",
+            "  trigger: connect",
+        ].joined(separator: "\n")
+
+        guard let rule = ConfigLoader.parse(yaml)?.rules.first else {
+            XCTFail("zero-indent sequence item produced no rule")
+            return
+        }
+        XCTAssertEqual(rule.name, "Flat")
+        XCTAssertEqual(rule.deviceIdentifier, "AA:BB:CC:DD:EE:FF")
+        XCTAssertEqual(rule.display, 3)
+    }
+
+    // -------------------------------------------------------------------------
+    /// Single-quoted values are stripped symmetrically with double-quoted ones,
+    /// so `'AA:BB:CC:DD:EE:FF'` reaches MAC validation without its quotes.
+    func testParse_SingleQuotedValues_StripSymmetrically() {
+        let yaml = [
+            "rules:",
+            "  - name: 'Quoted keyboard'",
+            "    device_id: 'AA:BB:CC:DD:EE:FF'",
+            "    display: 1",
+            "    input: 15",
+            "    trigger: connect",
+        ].joined(separator: "\n")
+
+        guard let rule = ConfigLoader.parse(yaml)?.rules.first else {
+            XCTFail("single-quoted values produced no rule")
+            return
+        }
+        XCTAssertEqual(rule.name, "Quoted keyboard")
+        XCTAssertEqual(rule.deviceIdentifier, "AA:BB:CC:DD:EE:FF")
+    }
+
+    // -------------------------------------------------------------------------
+    /// Builds a single-Rule config, indent-2 style, with each field overridable
+    /// so a test can inject exactly one defect. `source` is omitted from the
+    /// YAML when nil so the parser's default applies.
+    private func ruleYAML(
+        name: String = "Probe",
+        source: String? = nil,
+        deviceID: String = "AA:BB:CC:DD:EE:FF",
+        display: String = "1",
+        input: String = "15",
+        trigger: String = "connect"
+    ) -> String {
+        var lines = ["rules:", "  - name: \(name)"]
+        if let source {
+            lines.append("    source: \(source)")
+        }
+        lines.append("    device_id: \(deviceID)")
+        lines.append("    display: \(display)")
+        lines.append("    input: \(input)")
+        lines.append("    trigger: \(trigger)")
+        return lines.joined(separator: "\n")
+    }
 }

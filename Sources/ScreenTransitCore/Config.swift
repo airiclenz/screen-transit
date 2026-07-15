@@ -71,6 +71,22 @@ public enum ConfigLoader {
         var currentRule: [String: String] = [:]
         var isParsingRules = false
 
+        // Drains the accumulated fields for the current rule into `rules`.
+        // Returns false on a validation failure so every caller aborts the
+        // whole load — the fail-fast contract: one invalid rule fails the
+        // entire config rather than being silently dropped.
+        func flushCurrentRule() -> Bool {
+            switch flushRule(&currentRule) {
+            case .empty:
+                return true
+            case .invalid:
+                return false
+            case .valid(let rule):
+                rules.append(rule)
+                return true
+            }
+        }
+
         for line in lines {
             let stripped = line.trimmingCharacters(in: .whitespaces)
 
@@ -78,13 +94,31 @@ public enum ConfigLoader {
                 continue
             }
 
-            let indentation = line.prefix { $0 == " " }.count
+            // YAML forbids tab indentation; the parser measures indentation in
+            // spaces only, so a tab-indented line would be silently misread as
+            // top-level and mangle the rule set. Reject it with a clear error.
+            let leadingWhitespace = line.prefix { $0 == " " || $0 == "\t" }
+            if leadingWhitespace.contains("\t") {
+                Log.error(
+                    "Config uses tab indentation (near '\(stripped)') — "
+                        + "indent with spaces (YAML forbids tabs)"
+                )
+                return nil
+            }
+
+            let indentation = leadingWhitespace.count
 
             if indentation == 0 {
-                if let rule = flushRule(&currentRule) {
-                    rules.append(rule)
-                } else if !currentRule.isEmpty {
-                    return nil
+                guard flushCurrentRule() else { return nil }
+
+                // A `- `-prefixed line at column 0 is a rule start once we are
+                // inside the `rules:` block — a common, legal YAML sequence
+                // style that must be accepted, not swallowed as top-level.
+                if isParsingRules && stripped.hasPrefix("- ") {
+                    let pair = String(stripped.dropFirst(2))
+                    let (key, value) = parseKeyValue(pair)
+                    currentRule[key] = value
+                    continue
                 }
 
                 if stripped.hasPrefix("delay:") {
@@ -99,11 +133,7 @@ public enum ConfigLoader {
             guard isParsingRules else { continue }
 
             if stripped.hasPrefix("- ") {
-                if let rule = flushRule(&currentRule) {
-                    rules.append(rule)
-                } else if !currentRule.isEmpty {
-                    return nil
-                }
+                guard flushCurrentRule() else { return nil }
 
                 let pair = String(stripped.dropFirst(2))
                 let (key, value) = parseKeyValue(pair)
@@ -114,10 +144,21 @@ public enum ConfigLoader {
             }
         }
 
-        if let rule = flushRule(&currentRule) {
-            rules.append(rule)
-        } else if !currentRule.isEmpty {
-            return nil
+        guard flushCurrentRule() else { return nil }
+
+        // Reject duplicate rule names at the end of the load. Two rules sharing
+        // a name collide in the Switch Orchestrator's debounce keying and
+        // cancel each other, so a duplicate is a config error — not a rule to
+        // silently keep.
+        var seenNames: Set<String> = []
+        for rule in rules {
+            guard seenNames.insert(rule.name).inserted else {
+                Log.error(
+                    "Duplicate rule name: '\(rule.name)' "
+                        + "(rule names must be unique)"
+                )
+                return nil
+            }
         }
 
         if rules.isEmpty {
@@ -128,15 +169,35 @@ public enum ConfigLoader {
     }
 
     // -------------------------------------------------------------------------
-    /// Validates accumulated fields into a SwitchRule, then clears the dictionary.
+    /// Outcome of draining the accumulated fields for the current rule.
+    private enum FlushResult {
+
+        // =====================================================================
+        /// No fields were accumulated (nothing to flush).
+        case empty
+
+        // =====================================================================
+        /// Fields were present but failed validation — fails the whole load.
+        case invalid
+
+        // =====================================================================
+        /// Fields validated into a complete rule.
+        case valid(SwitchRule)
+    }
+
+    // -------------------------------------------------------------------------
+    /// Validates accumulated fields into a SwitchRule, then clears the
+    /// dictionary. Distinguishes an empty accumulator from a validation failure
+    /// so an invalid rule propagates out of `parse` as a load failure instead
+    /// of being cleared away and silently dropped.
     private static func flushRule(
         _ fields: inout [String: String]
-    ) -> SwitchRule? {
-        guard !fields.isEmpty else { return nil }
+    ) -> FlushResult {
+        guard !fields.isEmpty else { return .empty }
+        defer { fields.removeAll() }
 
-        let result = buildRule(from: fields)
-        fields.removeAll()
-        return result
+        guard let rule = buildRule(from: fields) else { return .invalid }
+        return .valid(rule)
     }
 
     // -------------------------------------------------------------------------
@@ -149,7 +210,17 @@ public enum ConfigLoader {
             return nil
         }
 
-        let source = fields["source"] ?? "bluetooth"
+        let source = fields["source"] ?? EventSourceType.bluetooth
+
+        guard EventSourceType.all.contains(source) else {
+            Log.error(
+                "Rule '\(name)' has unknown source: '\(source)' "
+                    + "(valid: "
+                    + EventSourceType.all.sorted().joined(separator: ", ")
+                    + ")"
+            )
+            return nil
+        }
 
         guard let deviceIdentifier = fields["device_id"]
             ?? fields["bluetooth_mac"] else {
@@ -188,7 +259,7 @@ public enum ConfigLoader {
 
         let normalisedIdentifier = MACAddress.normalise(deviceIdentifier)
 
-        if source == "bluetooth" {
+        if source == EventSourceType.bluetooth {
             guard MACAddress.isValid(normalisedIdentifier) else {
                 Log.error(
                     "Rule '\(name)' has invalid MAC address: "
@@ -243,9 +314,11 @@ public enum ConfigLoader {
     private static func stripQuotesAndComments(
         _ value: String
     ) -> String {
-        if value.hasPrefix("\"") {
+        for quote in ["\"", "'"] as [Character] {
+            guard value.hasPrefix(String(quote)) else { continue }
+
             let content = value.dropFirst()
-            if let endQuote = content.firstIndex(of: "\"") {
+            if let endQuote = content.firstIndex(of: quote) {
                 return String(content[..<endQuote])
             }
             return String(content)

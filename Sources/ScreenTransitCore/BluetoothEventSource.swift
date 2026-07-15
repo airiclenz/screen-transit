@@ -5,7 +5,7 @@ public class BluetoothEventSource: NSObject, EventSource {
 
     // =========================================================================
     /// Identifies this source as "bluetooth" for rule matching.
-    public let sourceType = "bluetooth"
+    public let sourceType = EventSourceType.bluetooth
 
     // =========================================================================
     /// Delegate that receives connect and disconnect events.

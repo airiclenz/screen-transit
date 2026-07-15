@@ -280,7 +280,7 @@ rejection reflect the *post-fix* behavior — do not copy those into this item).
 **Acceptance:** `parse` reachable from tests; the characterization suite passes
 against unmodified parsing logic.
 
-## 5. Config fail-fast: fix the dead reject path and harden validation
+## 5. Config fail-fast: fix the dead reject path and harden validation — ✅ DONE (2026-07-15)
 
 Depends on item 4.
 

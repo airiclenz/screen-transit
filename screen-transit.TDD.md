@@ -105,14 +105,14 @@ rules:
 |---|---|---|---|
 | `delay` | Double | No | Seconds to wait before sending the command. Default `1.0`; clamped to `[0.0, 30.0]`. |
 | `rules` | Array | No | Switch rules. An empty/absent list logs `Config contains no rules — running idle`; the daemon stays up but never acts. |
-| `rules[].name` | String | Yes | Human-readable label, used in log output. |
-| `rules[].source` | String | No | Event source type. Default `"bluetooth"`. The orchestrator matches rules by this value against the source's `sourceType`. |
+| `rules[].name` | String | Yes | Human-readable label, used in log output. Must be unique across rules — a duplicate fails the load. |
+| `rules[].source` | String | No | Event source type. Default `"bluetooth"`. Must be a known source type (registered in `EventSourceType.all`; currently only `bluetooth`) — an unknown value fails the load. The orchestrator matches rules by this value against the source's `sourceType`. |
 | `rules[].device_id` | String | Yes | Source-specific identifier. For Bluetooth: a MAC (`AA:BB:CC:DD:EE:FF` or `aa-bb-cc-dd-ee-ff`), normalised to uppercase colon-separated. The legacy key `bluetooth_mac` is still accepted. |
 | `rules[].display` | Int | Yes | Display number as reported by `m1ddc display list` (1-based). Must be > 0. |
 | `rules[].input` | Int | Yes | DDC/CI VCP 0x60 input source code. Must be in `0–255`. |
 | `rules[].trigger` | String | Yes | `"connect"` or `"disconnect"`. |
 
-The YAML parser is hand-rolled (line-based, indentation-aware, supports `#` comments and `"..."` quoting). Avoid YAML features beyond what the example uses — no anchors, no multi-line strings, no nested rule arrays.
+The YAML parser is hand-rolled (line-based, indentation-aware, supports `#` comments and both `"..."` and `'...'` quoting, and accepts sequence items at any indentation including column 0). It rejects tab-indented lines — YAML forbids tabs and the parser counts spaces only, so a tab would otherwise be silently misread as top-level. Any rule that fails validation (a bad `trigger`, `display ≤ 0`, out-of-range `input`, malformed MAC, an unknown `source`, or a duplicate rule `name`) fails the entire load rather than being silently dropped. Avoid YAML features beyond what the example uses — no anchors, no multi-line strings, no nested rule arrays.
 
 ## Project Structure
 
@@ -198,10 +198,12 @@ No SPM dependencies. YAML parsing is in-tree. DDC/CI is native via IOKit.
 `ScreenTransitConfig` and `SwitchRule` are plain structs. `ConfigLoader.load(from:)` reads the file, hands it to `parse(_:)`, which streams lines and accumulates rule dictionaries on indentation transitions. Each completed rule dictionary is run through `buildRule(from:)`, which:
 
 - requires `name`, `device_id` (or legacy `bluetooth_mac`), `display`, `input`, `trigger`,
-- defaults `source` to `"bluetooth"`,
+- defaults `source` to `EventSourceType.bluetooth` and rejects any value not registered in `EventSourceType.all`,
 - enforces `display > 0` and `0 ≤ input ≤ 255`,
 - normalises the MAC via `MACAddress.normalise` and (when `source == "bluetooth"`) validates the format,
 - returns `nil` and logs a descriptive error if anything fails.
+
+`flushRule` returns a three-way `FlushResult` (`empty` / `invalid` / `valid`) so an invalid rule is never silently cleared away: a `nil` from `buildRule` becomes `invalid`, which short-circuits `parse` back to the loader as a **load failure** — one bad rule fails the whole config. `parse` additionally rejects duplicate rule `name`s (they would collide in the orchestrator's debounce keying) and tab-indented lines, and accepts the two legal YAML shapes the old parser mishandled: sequence items at column 0 and single-quoted values.
 
 A `nil` from any rule short-circuits parsing back to the loader, which then surfaces the failure to `main.swift` to `exit(1)`.
 

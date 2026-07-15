@@ -1,5 +1,19 @@
 import Foundation
 
+public enum EventSourceType {
+
+    // =========================================================================
+    /// Identifier for Bluetooth connect/disconnect events.
+    public static let bluetooth = "bluetooth"
+
+    // =========================================================================
+    /// Every event-source type a config rule may declare. Registering a source
+    /// here keeps config validation and the runtime source list in one place,
+    /// so an unknown `source:` value fails the load instead of loading as an
+    /// inert rule that never matches.
+    public static let all: Set<String> = [bluetooth]
+}
+
 public protocol EventSourceDelegate: AnyObject {
 
     // -------------------------------------------------------------------------
