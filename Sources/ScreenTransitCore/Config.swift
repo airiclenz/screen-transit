@@ -61,7 +61,10 @@ public enum ConfigLoader {
 
     // -------------------------------------------------------------------------
     /// Parses YAML content string into a validated configuration.
-    private static func parse(_ content: String) -> ScreenTransitConfig? {
+    ///
+    /// Internal (not private) so tests can characterise parsing string-in via
+    /// `@testable import`, without touching the filesystem through `load(from:)`.
+    static func parse(_ content: String) -> ScreenTransitConfig? {
         let lines = content.components(separatedBy: .newlines)
         var delay = 1.0
         var rules: [SwitchRule] = []

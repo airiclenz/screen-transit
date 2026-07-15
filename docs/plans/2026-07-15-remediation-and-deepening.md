@@ -245,7 +245,7 @@ new files appear under `~/Library/Logs/screen-transit/` during the run.
 **Acceptance:** capture sink exists and is used by tests; escape/newline tests pass;
 TDD claim corrected.
 
-## 4. Expose `parse` as the Config module's test surface + characterization tests
+## 4. Expose `parse` as the Config module's test surface + characterization tests — ✅ DONE (2026-07-15)
 
 Depends on items 1 and 3.
 
