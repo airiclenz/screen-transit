@@ -33,7 +33,13 @@ public class SwitchOrchestrator: EventSourceDelegate {
     private var eventSources: [EventSource] = []
 
     // =========================================================================
-    /// Pending work items keyed by rule name for reconnection storm debouncing.
+    /// Pending Input Switches keyed by switch *target* (`source|device|display`),
+    /// not by rule name. An inverse-Trigger Rule for the same device and display
+    /// reuses the key and supersedes the pending switch, so a Reconnection Storm
+    /// (a disconnect immediately followed by a reconnect within the Delay Window)
+    /// collapses to a single net Input Switch. Keying by rule name instead would
+    /// never collapse a connect/disconnect pair (different names) and would make
+    /// two same-named Rules on different displays cancel each other.
     private var pendingWork: [String: DispatchWorkItem] = [:]
 
     // -------------------------------------------------------------------------
@@ -95,13 +101,22 @@ public class SwitchOrchestrator: EventSourceDelegate {
     }
 
     // -------------------------------------------------------------------------
-    /// Schedules a DDC input switch after the configured delay, cancelling any pending switch for the same rule.
+    /// Schedules an Input Switch after the Delay Window, cancelling any pending
+    /// switch for the same target so an inverse-Trigger event within the window
+    /// supersedes it (Reconnection Storm collapse).
     private func scheduleSwitch(rule: SwitchRule) {
-        pendingWork[rule.name]?.cancel()
+        let key = targetKey(for: rule)
+        pendingWork[key]?.cancel()
 
-        var work: DispatchWorkItem!
-        work = DispatchWorkItem { [weak self] in
-            guard let self = self, !work.isCancelled else { return }
+        // The work item must not strongly reference itself: the old
+        // `var work: DispatchWorkItem!` box captured inside its own closure
+        // leaked one item per event forever. `box` holds a *weak* back-reference
+        // so the completion can still compare identity (see below) without
+        // re-forming that cycle. The `isCancelled` guard the old code carried is
+        // dead on a serial queue — GCD skips items cancelled before they start.
+        let box = WorkItemBox()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
 
             Log.info(
                 "Executing rule: \(rule.name) "
@@ -119,11 +134,38 @@ public class SwitchOrchestrator: EventSourceDelegate {
                 Log.error("Input switch failed for rule: \(rule.name)")
             }
 
-            self.pendingWork.removeValue(forKey: rule.name)
+            // Only clear the slot if it still holds *this* item; a switch
+            // scheduled after us for the same target already replaced the entry
+            // and must not be removed by our completion.
+            if self.pendingWork[key] === box.item {
+                self.pendingWork.removeValue(forKey: key)
+            }
         }
+        box.item = work
 
-        pendingWork[rule.name] = work
+        pendingWork[key] = work
 
         scheduler.schedule(after: config.delay, execute: work)
     }
+
+    // -------------------------------------------------------------------------
+    /// Identity of a switch target: one device switching one display via one
+    /// source. Connect and disconnect Rules for that pairing share this key so
+    /// opposite events supersede each other, while different displays stay
+    /// independent.
+    private func targetKey(for rule: SwitchRule) -> String {
+        "\(rule.source)|\(rule.deviceIdentifier)|\(rule.display)"
+    }
+}
+
+// -----------------------------------------------------------------------------
+/// A weak back-reference to a scheduled `DispatchWorkItem`. Lets a work item's
+/// completion compare its own identity against the pending slot without the
+/// closure strongly capturing the item (which would re-introduce the leak this
+/// item fixes).
+private final class WorkItemBox {
+
+    // -------------------------------------------------------------------------
+    /// The scheduled work item, held weakly.
+    weak var item: DispatchWorkItem?
 }

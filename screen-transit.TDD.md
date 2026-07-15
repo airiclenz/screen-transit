@@ -21,7 +21,7 @@ This document describes the architecture and the non-obvious decisions behind it
 │  SwitchOrchestrator                                          │
 │  • EventSourceDelegate — accepts (source, device, trigger)   │
 │  • matches event against config rules                        │
-│  • debounces (per rule, DispatchWorkItem cancellable)        │
+│  • debounces (per switch target, DispatchWorkItem cancel)    │
 │  • dispatches to DDCService after config.delay               │
 └──────────────────────────────────────────────────────────────┘
         ▲                                            │
@@ -60,7 +60,7 @@ This document describes the architecture and the non-obvious decisions behind it
 4. The event source:
    - Registers a class-level `IOBluetoothDevice` connect notification (fires reliably for new connections, and synchronously replays already-connected devices on registration).
    - If at least one disconnect rule exists, schedules a 1 s `Timer` that polls `IOBluetoothDevice.pairedDevices()` and detects `true → false` transitions of `isConnected()` per watched MAC.
-5. On every connect or synthesised disconnect, the orchestrator filters config rules by `(source, device, trigger)` and schedules each matching rule for execution after `config.delay`. Re-firing the same rule cancels the previous pending work item (reconnection-storm debounce).
+5. On every connect or synthesised disconnect, the orchestrator filters config rules by `(source, device, trigger)` and schedules each matching rule for execution after `config.delay`. Pending work is keyed by switch *target* (`source|device|display`), so an inverse-trigger event for the same target within the delay window cancels the pending switch (reconnection-storm debounce keyed per target, not per rule name).
 6. `DDCService.setInput` reads VCP 0x60 first; if the low byte already matches the requested input, it skips the write. Otherwise it writes the VCP Set Feature packet over I2C, repeating the write twice with a 10 ms gap to match m1ddc — many monitors silently drop a single write.
 7. `RunLoop.main.run()` keeps the process alive.
 
@@ -244,7 +244,7 @@ The class is kept alive by a strong reference in `main.swift`. `IOBluetoothUserN
 Owns the config and the set of event sources. Implements `EventSourceDelegate`:
 
 - For each incoming `(source, trigger, identifier)`, scans `config.rules` and computes `rule.source == source.sourceType && rule.deviceIdentifier == identifier && rule.trigger == trigger`. All matching rules are scheduled.
-- `scheduleSwitch(rule:)` cancels any pending `DispatchWorkItem` keyed by `rule.name`, then schedules a new one through the Delay Scheduler with `config.delay`. The work item calls the Input Switching seam (`InputSwitching.setInput(display:inputCode:)`) and logs the outcome. Cancellation gives reconnection-storm protection: a disconnect immediately followed by a reconnect within the delay window collapses to a single net action (the latest one).
+- `scheduleSwitch(rule:)` cancels any pending `DispatchWorkItem` keyed by switch *target* (`source|device|display`), then schedules a new one through the Delay Scheduler with `config.delay`. The work item calls the Input Switching seam (`InputSwitching.setInput(display:inputCode:)`) and logs the outcome. Cancellation gives reconnection-storm protection: a disconnect immediately followed by a reconnect for the same target within the delay window collapses to a single net action (the latest one). Keying per target rather than per rule name is what makes the collapse work for the connect/disconnect rule *pairs* the default config ships (they carry different names) and stops two same-named rules on different displays from cancelling each other. The work item captures `self` weakly and holds no self-reference, so no item leaks per event; main-queue confinement of this debounce state is recorded in `docs/adr/0001-main-queue-confinement.md`.
 
 The orchestrator depends on two injected seams rather than concrete infrastructure, so its debounce logic is testable without hardware or a run loop:
 
@@ -408,7 +408,7 @@ Monitors with DDC/CI process commands on **all physically connected ports**, not
 
 ## Edge Cases and Considerations
 
-**Reconnection storms.** Bluetooth devices sometimes flap (rapid disconnect/reconnect) during wake or at range boundaries. The `config.delay` plus per-rule `DispatchWorkItem` cancellation handles this — if the opposite event fires within the delay window, the pending switch is cancelled and only the newer rule runs.
+**Reconnection storms.** Bluetooth devices sometimes flap (rapid disconnect/reconnect) during wake or at range boundaries. The `config.delay` plus per-target `DispatchWorkItem` cancellation handles this — pending work is keyed by switch target (`source|device|display`), so if the opposite-trigger event for the same target fires within the delay window, the pending switch is cancelled and only the newer rule runs.
 
 **Multi-host keyboards.** Keyboards like the Logitech MX Keys S keep three host bonds warm; switching channels causes the OS to see a real disconnect (`system_profiler` shows `Connected: No`) but `IOBluetooth`'s disconnect notification does not fire. The 1 s polling loop in `BluetoothEventSource` is the workaround. Latency is ≤ 1 s, well under `config.delay`'s default of 1 s, so practical effect on rule firing is nil.
 

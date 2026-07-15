@@ -470,9 +470,23 @@ CONTEXT.md promises cannot be built without editing the orchestrator in place.
 **Acceptance:** orchestrator has no compile-time dependency on `DDCService` beyond
 the conformance; seam-proving tests pass without sleeps.
 
-## 9. Target-keyed debounce, retain-cycle fix, deterministic Reconnection Storm tests
+## 9. Target-keyed debounce, retain-cycle fix, deterministic Reconnection Storm tests — ✅ DONE (2026-07-15)
 
 Depends on item 8.
+
+NOTES (2026-07-15): The item's "compare stored item identity before removing"
+guard cannot reference the work item inside its own `let work = …` closure (a
+`let` is unreachable in its own initializer, and capture lists evaluate eagerly so
+`[weak work]` would capture nil). It is implemented with a tiny private
+`WorkItemBox` holding a **weak** back-reference to the item, set after creation;
+the completion compares `self.pendingWork[key] === box.item`. This preserves true
+`===` identity while keeping the closure free of the self-referential strong
+capture that caused the leak (box → work is weak, so no cycle). The backup's
+reference orchestrator removes unconditionally (no guard); the guard here follows
+the item's literal instruction. On the serial main queue the guard is defensive —
+a superseded item is cancelled and its body never runs (GCD/`perform()` skip
+cancelled items, verified empirically) — but it documents and protects the
+invariant per the item.
 
 **Source:** code review High — "Reconnection-storm debounce never engages for
 connect/disconnect rule pairs; duplicate-named rules cancel each other"

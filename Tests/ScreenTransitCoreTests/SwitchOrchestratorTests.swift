@@ -200,4 +200,113 @@ final class SwitchOrchestratorTests: CoreTestCase {
         XCTAssertTrue(scheduler.scheduledDelays.isEmpty)
         XCTAssertTrue(switcher.calls.isEmpty)
     }
+
+    // -------------------------------------------------------------------------
+    /// Reconnection Storm collapse: a disconnect immediately followed by a
+    /// reconnect for the same device and display within the Delay Window
+    /// supersedes the pending switch, so exactly one net Input Switch runs — the
+    /// newer (connect) one. Proves debounce is keyed by switch target, not rule
+    /// name (a connect/disconnect pair carries different names).
+    func testInverseTriggerWithinWindowCollapsesToNewerSwitch() {
+        let switcher = RecordingInputSwitcher()
+        let scheduler = ManualDelayScheduler()
+        let config = ScreenTransitConfig(
+            delay: 1.0,
+            rules: [
+                rule(name: "Away", display: 1, input: 15, trigger: .disconnect),
+                rule(name: "Back", display: 1, input: 17, trigger: .connect),
+            ]
+        )
+        let orchestrator = SwitchOrchestrator(
+            config: config,
+            inputSwitcher: switcher,
+            scheduler: scheduler
+        )
+
+        fire(orchestrator, .disconnect, device: device)
+        fire(orchestrator, .connect, device: device)
+        scheduler.fireAll()
+
+        XCTAssertEqual(switcher.calls, [.init(display: 1, inputCode: 17)])
+    }
+
+    // -------------------------------------------------------------------------
+    /// The same Rule re-firing within the Delay Window debounces to a single
+    /// Input Switch: the first pending switch is superseded by the second.
+    func testSameRuleRefiredCollapsesToOneSwitch() {
+        let switcher = RecordingInputSwitcher()
+        let scheduler = ManualDelayScheduler()
+        let config = ScreenTransitConfig(
+            delay: 1.0,
+            rules: [rule(name: "Connect", display: 1, input: 15, trigger: .connect)]
+        )
+        let orchestrator = SwitchOrchestrator(
+            config: config,
+            inputSwitcher: switcher,
+            scheduler: scheduler
+        )
+
+        fire(orchestrator, .connect, device: device)
+        fire(orchestrator, .connect, device: device)
+        scheduler.fireAll()
+
+        XCTAssertEqual(switcher.calls, [.init(display: 1, inputCode: 15)])
+    }
+
+    // -------------------------------------------------------------------------
+    /// Two Rules for the same device targeting different displays are
+    /// independent targets, so a single matching event fires both Input Switches.
+    func testDistinctDisplaysForSameDeviceBothFire() {
+        let switcher = RecordingInputSwitcher()
+        let scheduler = ManualDelayScheduler()
+        let config = ScreenTransitConfig(
+            delay: 1.0,
+            rules: [
+                rule(name: "First", display: 1, input: 15, trigger: .connect),
+                rule(name: "Second", display: 2, input: 16, trigger: .connect),
+            ]
+        )
+        let orchestrator = SwitchOrchestrator(
+            config: config,
+            inputSwitcher: switcher,
+            scheduler: scheduler
+        )
+
+        fire(orchestrator, .connect, device: device)
+        scheduler.fireAll()
+
+        XCTAssertEqual(
+            switcher.calls,
+            [.init(display: 1, inputCode: 15), .init(display: 2, inputCode: 16)]
+        )
+    }
+
+    // -------------------------------------------------------------------------
+    /// Two Rules that share a name but target different displays both fire — the
+    /// target key no longer collides on name, so neither cancels the other. The
+    /// config is built in code because item 5's loader rejects duplicate names.
+    func testSameNamedRulesOnDifferentDisplaysBothFire() {
+        let switcher = RecordingInputSwitcher()
+        let scheduler = ManualDelayScheduler()
+        let config = ScreenTransitConfig(
+            delay: 1.0,
+            rules: [
+                rule(name: "Dock", display: 1, input: 15, trigger: .connect),
+                rule(name: "Dock", display: 2, input: 16, trigger: .connect),
+            ]
+        )
+        let orchestrator = SwitchOrchestrator(
+            config: config,
+            inputSwitcher: switcher,
+            scheduler: scheduler
+        )
+
+        fire(orchestrator, .connect, device: device)
+        scheduler.fireAll()
+
+        XCTAssertEqual(
+            switcher.calls,
+            [.init(display: 1, inputCode: 15), .init(display: 2, inputCode: 16)]
+        )
+    }
 }
