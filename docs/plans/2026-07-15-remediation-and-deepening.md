@@ -684,9 +684,21 @@ the `--test 1 -1` rejection the item fixes. No other deviation.
 **Acceptance:** the `--test 1 -1` invocation exits cleanly with usage; tests pass;
 `InitService` no longer reads `CommandLine.arguments`.
 
-## 13. Single-source the default config template
+## 13. Single-source the default config template — ✅ DONE (2026-07-15)
 
 Depends on items 1 and 12.
+
+NOTES (2026-07-15): Step-2 judgment call — `--write-default-config` is kept OUT of
+the `--help` synopsis (and out of the README usage block that mirrors it); it is
+install tooling for deploy.sh, so it is documented under the TDD §InitService "install
+tooling" note instead. Verify caveat (mirrors item 6): the "scratch `HOME`" isolation in
+the Verify block does NOT take effect on macOS — `writeDefaultConfigIfMissing()` resolves
+the path via `FileManager.default.homeDirectoryForCurrentUser` (consistent with the rest
+of the codebase; item 6 documents that this ignores `$HOME`), so a `HOME=…` scratch run
+writes to the real `~/.config/screen-transit/config.yaml`. The write-once/idempotent
+behaviour was instead confirmed against the real config path (trap-guarded backup +
+restore): first `--write-default-config` on an absent config created it and exited 0;
+a second run left it byte-identical, printed "Config already exists", and exited 0.
 
 **Source:** architecture review candidate 6 (Worth exploring); code review Medium
 (Intent) — "deploy.sh ships a diverged duplicate of the default config template"

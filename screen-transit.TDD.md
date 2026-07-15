@@ -292,6 +292,8 @@ Drives `--init` / `--init --reset`. On `--init`:
 
 `--init --reset` is the recovery path for users whose cert was created by an older script version that lacked `set-key-partition-list`, which triggers a "codesign wants to access key" popup on every `brew upgrade`.
 
+The default config template lives **only** in `InitService` — it is the single source of truth. Its "Reload after editing" comment lists both install flavours (Homebrew's `brew services restart` and deploy.sh's `launchctl kickstart` under `com.screen-transit.agent`), so neither copy can drift. A thin `--write-default-config` flag (not shown in `--help`; it is install tooling) exposes `InitService.writeDefaultConfigIfMissing()`, which writes the template iff the config is absent and prints the path; `deploy.sh` calls it on the freshly built binary instead of embedding its own heredoc copy.
+
 ### DoctorService.swift
 
 Reports detectable conflicts that produce "screen-transit is broken" symptoms with no obvious root cause — most notably the dual-daemon situation where a Homebrew install and a `deploy.sh` install are both registered with launchd under different labels. Pure read-only; never modifies state. Run after surprising behaviour and before re-installing.
@@ -341,7 +343,7 @@ Logs land at `/opt/homebrew/var/log/screen-transit/stderr.log` (and the dated `~
 </plist>
 ```
 
-`deploy.sh` refuses to run when a Homebrew install is detected — the two register under different labels and would otherwise run concurrently, racing on every Bluetooth event. To switch installations, uninstall one before installing the other.
+`deploy.sh` refuses to run when a Homebrew install is detected — the two register under different labels and would otherwise run concurrently, racing on every Bluetooth event. To switch installations, uninstall one before installing the other. When no config exists yet, `deploy.sh` creates it by invoking the freshly built binary with `--write-default-config` rather than shipping its own template copy (single source of truth: §InitService.swift).
 
 **Edge case — bad config under `KeepAlive`:** both install flavours set `KeepAlive=true`, so launchd respawns the daemon whenever it exits. If daemon mode reacted to an unloadable config with `exit(1)`, that respawn would become a ~10 s crash loop that floods the log. Daemon mode therefore logs the descriptive error plus `config invalid — running idle` and stays up idle with zero rules instead of exiting (see §Config.swift). The daemon picks up a corrected config on the next `launchctl kickstart`/restart.
 

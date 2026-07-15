@@ -54,49 +54,10 @@ sudo install -m 755 \
     "$INSTALL_DIR/$BINARY_NAME"
 
 if [ ! -f "$CONFIG_FILE" ]; then
+    # Single-source the template: the freshly built binary owns the default
+    # config (InitService), so deploy.sh no longer embeds its own copy.
     echo "==> Creating default config at $CONFIG_FILE..."
-    mkdir -p "$CONFIG_DIR"
-    cat > "$CONFIG_FILE" << 'YAML'
-# screen-transit configuration
-#
-# Replace the placeholder values below with your actual device information.
-#
-# Discovery commands:
-#   blueutil --paired                     Find Bluetooth MAC address
-#   system_profiler SPBluetoothDataType   Alternative for Bluetooth MAC
-#   m1ddc display list                    Find display number
-#   m1ddc get input                       Find current input code
-#                                         (switch input via monitor OSD first)
-#
-# Common DDC/CI input codes (VCP 0x60) -- verify yours with m1ddc:
-#   15 = DisplayPort-1    16 = DisplayPort-2
-#   17 = USB-C             4 = HDMI-1         5 = HDMI-2
-#
-# Reload after editing:
-#   launchctl kickstart -k gui/$(id -u)/com.screen-transit.agent
-
-# Seconds to wait before sending DDC/CI command after the trigger event.
-# Increase if your monitor needs more time to wake. Default: 1.0
-delay: 1.0
-
-rules:
-  # Uncomment and edit the rules below.
-  #
-  # - name: "Keyboard connect → DisplayPort"
-  #   source: bluetooth
-  #   device_id: "AA:BB:CC:DD:EE:FF"
-  #   display: 1
-  #   input: 15
-  #   trigger: connect
-  #
-  # - name: "Keyboard disconnect → USB-C"
-  #   source: bluetooth
-  #   device_id: "AA:BB:CC:DD:EE:FF"
-  #   display: 1
-  #   input: 17
-  #   trigger: disconnect
-YAML
-
+    "$SCRIPT_DIR/.build/release/$BINARY_NAME" --write-default-config
     CONFIG_CREATED=1
 fi
 

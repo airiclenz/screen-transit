@@ -78,7 +78,7 @@ To diagnose installation conflicts (e.g. a `deploy.sh` install left over from de
 
 ### deploy.sh (source install)
 
-`deploy.sh` builds from source, installs the binary to `/usr/local/bin`, creates a default config if missing, and sets up a `launchd` agent under the label `com.screen-transit.agent`:
+`deploy.sh` builds from source, installs the binary to `/usr/local/bin`, creates a default config if missing (by delegating to the built binary's `--write-default-config`, so the template has a single source), and sets up a `launchd` agent under the label `com.screen-transit.agent`:
 
 ```bash
 git clone https://github.com/airiclenz/screen-transit.git

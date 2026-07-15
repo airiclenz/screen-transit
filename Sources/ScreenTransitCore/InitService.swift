@@ -9,8 +9,11 @@ public enum InitService {
 
     // =========================================================================
     /// Default config written on first --init when no config exists yet.
-    /// This is the single source of truth — the Homebrew formula and
-    /// deploy.sh no longer ship their own copies.
+    /// This is the single source of truth for the template: deploy.sh no
+    /// longer embeds its own copy — it delegates to the binary via
+    /// `--write-default-config` (`writeDefaultConfigIfMissing()`), and the
+    /// Homebrew install path relies on `--init`. Nothing else in the repo
+    /// ships a second copy, so there is nothing left to drift.
     private static let defaultConfigYAML = """
         # screen-transit configuration
         #
@@ -27,8 +30,9 @@ public enum InitService {
         #   15 = DisplayPort-1    16 = DisplayPort-2
         #   17 = USB-C             4 = HDMI-1         5 = HDMI-2
         #
-        # Reload after editing:
-        #   brew services restart screen-transit
+        # Reload after editing (use whichever matches your install):
+        #   Homebrew:  brew services restart screen-transit
+        #   deploy.sh: launchctl kickstart -k gui/$(id -u)/com.screen-transit.agent
 
         # Seconds to wait before sending DDC/CI command after the trigger event.
         # Increase if your monitor needs more time to wake. Default: 1.0
@@ -65,7 +69,7 @@ public enum InitService {
         print("===================")
         print("")
 
-        ensureConfigExists()
+        _ = ensureConfigExists()
         print("")
         let signed = runSigningScript(reset: isReset)
 
@@ -90,16 +94,29 @@ public enum InitService {
     }
 
     // -------------------------------------------------------------------------
+    /// Config-only entry point for `screen-transit --write-default-config`.
+    /// Writes the default template iff the config file is absent, prints the
+    /// resolved path, and exits 0 on success (whether the file was just
+    /// created or already present) or 1 if the write failed. deploy.sh calls
+    /// this on the freshly built binary so the InitService template stays the
+    /// only copy of the default config in the repo.
+    public static func writeDefaultConfigIfMissing() -> Never {
+        exit(ensureConfigExists() ? 0 : 1)
+    }
+
+    // -------------------------------------------------------------------------
     /// Creates ~/.config/screen-transit/config.yaml with the default template
     /// if it does not already exist. Existing configs are left untouched.
-    private static func ensureConfigExists() {
+    /// Returns true when the config file is present after the call (either it
+    /// already existed or was just written), false when the write failed.
+    private static func ensureConfigExists() -> Bool {
         let configURL = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(configRelativePath)
         let manager = FileManager.default
 
         if manager.fileExists(atPath: configURL.path) {
             print("[ OK ] Config already exists: \(configURL.path)")
-            return
+            return true
         }
 
         let configDir = configURL.deletingLastPathComponent()
@@ -114,11 +131,13 @@ public enum InitService {
                 encoding: .utf8
             )
             print("[ OK ] Created default config: \(configURL.path)")
+            return true
         } catch {
             print(
                 "[FAIL] Could not write config to \(configURL.path): "
                     + "\(error.localizedDescription)"
             )
+            return false
         }
     }
 

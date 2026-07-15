@@ -36,6 +36,13 @@ if arguments.contains("--init") {
     InitService.run(reset: arguments.contains("--reset"))
 }
 
+// Install tooling (not in --help): deploy.sh delegates default-config
+// creation to the freshly built binary so the InitService template is the
+// only copy of the template in the repo. Writes it iff absent, prints the path.
+if arguments.contains("--write-default-config") {
+    InitService.writeDefaultConfigIfMissing()
+}
+
 if arguments.contains("--doctor") {
     DoctorService.run()
 }
