@@ -262,6 +262,8 @@ IOServiceMatching("DCPAVServiceProxy")  →  io_service_t (1-based index)
 
 **Reply parsing for `setInput` early-return.** VCP 0x60 is documented as 16-bit big-endian, but in practice it's effectively single-byte. Some monitors (Dell U3423WE again) populate `curHi` with a duplicate of `curLo`, so a naive `(curHi << 8) | curLo` never equals the requested input code. The "already on input X" optimisation therefore compares only `current & 0xFF` against `inputCode`.
 
+**Packet math lives in `DDCPacket`.** All of the wire-format arithmetic above — `buildSetVCP`, `buildReadRequest`, `parseVCPReply`, and the low-byte `matchesLowByte` compare — is factored into the pure, IOKit-free `DDCPacket` enum in `ScreenTransitCore`. `DDCService.writeVCP`/`readVCP`/`setInput` call into it; the dlsym/I2C plumbing stays in `DDCService`. This is the tested home of the packet math: `DDCPacketTests` pins the exact bytes and checksums so a single flipped constant fails the build instead of silently breaking every monitor. The future "verified switch outcome" enhancement should be built on `DDCPacket.parseVCPReply`.
+
 **No code signing or entitlements are needed for IOKit I2C access.** The code-signing layer described elsewhere in this document exists solely so that macOS TCC remembers the Bluetooth permission grant across upgrades — see [Code signing](#code-signing).
 
 ### MACAddress.swift

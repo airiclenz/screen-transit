@@ -52,18 +52,16 @@ public struct DDCService {
         defer { IOObjectRelease(service) }
 
         if let current = readVCP(service: service, code: 0x60) {
-            // VCP 0x60 (input source) is effectively single-byte. Some monitors
-            // (e.g. Dell U3423WE) populate curHi with a duplicate of curLo, so
-            // comparing the full 16-bit value never matches. Compare low byte.
-            let currentLow = Int(current & 0xFF)
-            if currentLow == inputCode {
+            // VCP 0x60 (input source) is effectively single-byte; the low-byte
+            // rule lives in DDCPacket.matchesLowByte (see its doc for why).
+            if DDCPacket.matchesLowByte(current, inputCode) {
                 Log.info(
                     "Display \(display) already on input \(inputCode), skipping"
                 )
                 return true
             }
             Log.debug(
-                "Display \(display) currently on input \(currentLow), switching"
+                "Display \(display) currently on input \(Int(current & 0xFF)), switching"
             )
         } else {
             Log.debug(
@@ -77,18 +75,6 @@ public struct DDCService {
             code: 0x60,
             value: UInt16(inputCode)
         )
-    }
-
-    // -------------------------------------------------------------------------
-    /// Returns the current input source reported by the display, or nil on failure.
-    func getInput(display: Int) -> Int? {
-        guard let service = getDisplayService(at: display) else {
-            Log.error("Display \(display) not found")
-            return nil
-        }
-        defer { IOObjectRelease(service) }
-
-        return readVCP(service: service, code: 0x60).map { Int($0) }
     }
 
     // -------------------------------------------------------------------------
@@ -146,23 +132,10 @@ public struct DDCService {
 
         Log.debug("IOAVService opened successfully")
 
-        // DDC/CI checksum uses the 8-bit I2C write address (0x37 << 1)
-        let checksumAddress: UInt8 = 0x6E
+        // The I2C write sub-address (0x51) doubles as the host source address
+        // baked into the packet checksum by DDCPacket.buildSetVCP.
         let sourceAddress: UInt8 = 0x51
-        // 0x80 | 4 payload bytes
-        let length: UInt8 = 0x84
-        let opcode: UInt8 = 0x03
-        let valueHigh = UInt8(value >> 8)
-        let valueLow = UInt8(value & 0xFF)
-
-        let checksum = checksumAddress ^ sourceAddress ^ length
-            ^ opcode ^ code ^ valueHigh ^ valueLow
-
-        var data: [UInt8] = [
-            length, opcode,
-            code, valueHigh, valueLow,
-            checksum
-        ]
+        var data = DDCPacket.buildSetVCP(code: code, value: value)
 
         if Log.isDebugEnabled {
             let packet = data.map { String(format: "0x%02X", $0) }
@@ -193,17 +166,10 @@ public struct DDCService {
             return nil
         }
 
+        // The I2C write sub-address (0x51) is the host source address; note the
+        // read-request checksum built by DDCPacket.buildReadRequest excludes it.
         let sourceAddress: UInt8 = 0x51
-        // 0x80 | 2 payload bytes
-        let requestLength: UInt8 = 0x82
-        let requestOpcode: UInt8 = 0x01
-        // Read-request checksum excludes the source address, matching m1ddc.
-        let requestChecksum: UInt8 = 0x6E
-            ^ requestLength ^ requestOpcode ^ code
-
-        var request: [UInt8] = [
-            requestLength, requestOpcode, code, requestChecksum
-        ]
+        var request = DDCPacket.buildReadRequest(code: code)
 
         let didWrite = writeI2C(
             avService: avService,
@@ -241,22 +207,12 @@ public struct DDCService {
             Log.debug("DDC/CI read reply: [\(packet)]")
         }
 
-        // Expected reply: [src=0x6E, len=0x88, op=0x02, result, code,
-        //                  type, maxHi, maxLo, curHi, curLo, checksum]
-        guard reply[0] == 0x6E, reply[2] == 0x02, reply[3] == 0x00,
-              reply[4] == code
-        else {
-            Log.debug("DDC/CI read reply malformed or NACK")
+        guard let value = DDCPacket.parseVCPReply(reply, expectedCode: code) else {
+            Log.debug("DDC/CI read reply rejected (malformed, NACK, or bad checksum)")
             return nil
         }
 
-        let checksum = reply.dropLast().reduce(0x50, ^)
-        guard checksum == reply[10] else {
-            Log.debug("DDC/CI read reply checksum mismatch")
-            return nil
-        }
-
-        return (UInt16(reply[8]) << 8) | UInt16(reply[9])
+        return value
     }
 
     // -------------------------------------------------------------------------

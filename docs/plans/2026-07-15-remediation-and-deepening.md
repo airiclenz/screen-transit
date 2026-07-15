@@ -382,7 +382,7 @@ recovers on the next restart after the user fixes the config.
 **Acceptance:** bad config + no-arg invocation → alive and idle with a clear error;
 `--test` with bad config still exits non-zero.
 
-## 7. Extract pure DDCPacket functions; delete dead `getInput`
+## 7. Extract pure DDCPacket functions; delete dead `getInput` — ✅ DONE (2026-07-15)
 
 Depends on item 1.
 
