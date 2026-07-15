@@ -160,6 +160,8 @@ These vary by monitor -- always verify with `m1ddc`.
 | `rules[].input` | Int | Yes | DDC/CI VCP 0x60 input code |
 | `rules[].trigger` | String | Yes | `connect` or `disconnect` |
 
+If the config is invalid, the daemon logs a descriptive error and runs idle (it does not exit, avoiding a launchd `KeepAlive` crash loop); fix the file and restart the agent. A `--test`/`--list-displays`/`--init`/`--doctor` invocation instead exits non-zero on a bad config.
+
 ### Reloading after config changes
 
 ```bash

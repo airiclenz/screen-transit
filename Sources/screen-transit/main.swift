@@ -93,9 +93,23 @@ if let testIndex = arguments.firstIndex(of: "--test") {
 let configPath = FileManager.default.homeDirectoryForCurrentUser
     .appendingPathComponent(".config/screen-transit/config.yaml")
 
-guard let config = ConfigLoader.load(from: configPath) else {
-    Log.error("Failed to load config from \(configPath.path)")
-    exit(1)
+// Daemon failure posture: launchd runs this no-arg form under unconditional
+// KeepAlive, so exiting on a bad config would spawn an infinite respawn loop
+// that spams the log. Instead, log the loader's descriptive error (already
+// emitted by ConfigLoader) plus a recovery hint and stay up idle with zero
+// rules — diagnosable, and self-healing on the next restart once the user
+// fixes the config. This mirrors the documented empty-rules idle path.
+// Subcommand invocations (--test, --list-displays, --init, --doctor) above
+// keep their exit(1)-on-failure semantics.
+let config: ScreenTransitConfig
+if let loadedConfig = ConfigLoader.load(from: configPath) {
+    config = loadedConfig
+} else {
+    Log.error(
+        "config invalid — running idle; fix "
+            + "\(configPath.path) and restart the agent"
+    )
+    config = .empty
 }
 
 Log.info(

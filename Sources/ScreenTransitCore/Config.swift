@@ -9,6 +9,13 @@ public struct ScreenTransitConfig {
     // =========================================================================
     /// Ordered list of rules that map trigger events to display input switches.
     public let rules: [SwitchRule]
+
+    // =========================================================================
+    /// A configuration with no rules — the daemon's idle posture. Used when a
+    /// config file fails to load: the daemon logs the descriptive error and
+    /// stays up idle with this config rather than exiting into a launchd
+    /// `KeepAlive` crash loop. Mirrors the documented empty-rules case.
+    public static let empty = ScreenTransitConfig(delay: 1.0, rules: [])
 }
 
 public struct SwitchRule {

@@ -328,9 +328,23 @@ is logged but the config loads "successfully" without that rule.
 pass (except any the item explicitly updates with a NOTES line); no rule is ever
 silently dropped.
 
-## 6. Daemon failure posture: bad config idles instead of crash-looping
+## 6. Daemon failure posture: bad config idles instead of crash-looping — ✅ DONE (2026-07-15)
 
 Depends on item 5.
+
+NOTES (2026-07-15): The Verify shell-check as literally written (point-`HOME` at a
+scratch dir holding the bad config) does NOT work on macOS: the codebase resolves the
+config path via `FileManager.default.homeDirectoryForCurrentUser`
+(`main.swift:93`, and identically in `InitService`, `DoctorService`, `Logger`), which
+reads the password database and ignores `$HOME` (confirmed empirically —
+`NSHomeDirectory()` ignores it too). Changing config-path resolution to honour `$HOME`
+is a codebase-wide behavioural change outside this item's failure-posture scope, so it
+was not done. The posture was instead verified by temporarily swapping the real
+`~/.config/screen-transit/config.yaml` for the bad one (trap-guarded backup + restore):
+no-arg invocation logged the loader error + `running idle` hint + `0 rule(s)` and
+stayed alive > 3 s; the real config was restored unchanged. Implementation follows the
+item's "What to do" exactly (`ScreenTransitConfig.empty` added as the public
+zero-rule idle config the executable target uses on load failure).
 
 **Source:** code review Medium (Intent) — "`exit(1)` on invalid config collides with
 `KeepAlive=true` in a permanent crash loop" (`main.swift:95-97` +

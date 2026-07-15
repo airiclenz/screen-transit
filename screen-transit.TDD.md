@@ -40,7 +40,7 @@ This document describes the architecture and the non-obvious decisions behind it
 │  ConfigLoader  →  ScreenTransitConfig { delay, [SwitchRule]} │
 │  • reads ~/.config/screen-transit/config.yaml                │
 │  • hand-rolled YAML parser (no SPM dependencies)             │
-│  • validates required fields; logs and aborts on error       │
+│  • validates fields; daemon idles, CLI aborts on error       │
 └──────────────────────────────────────────────────────────────┘
 
 ┌──────────────────────────────────────────────────────────────┐
@@ -205,7 +205,7 @@ No SPM dependencies. YAML parsing is in-tree. DDC/CI is native via IOKit.
 
 `flushRule` returns a three-way `FlushResult` (`empty` / `invalid` / `valid`) so an invalid rule is never silently cleared away: a `nil` from `buildRule` becomes `invalid`, which short-circuits `parse` back to the loader as a **load failure** — one bad rule fails the whole config. `parse` additionally rejects duplicate rule `name`s (they would collide in the orchestrator's debounce keying) and tab-indented lines, and accepts the two legal YAML shapes the old parser mishandled: sequence items at column 0 and single-quoted values.
 
-A `nil` from any rule short-circuits parsing back to the loader, which then surfaces the failure to `main.swift` to `exit(1)`.
+A `nil` from any rule short-circuits parsing back to the loader (`ConfigLoader.load` returns `nil` after the descriptive error is logged). How `main.swift` reacts depends on the invocation: a **subcommand** (`--test`, `--list-displays`, `--init`, `--doctor`) prints usage / diagnostics and `exit(1)`s, but **daemon mode** (no subcommand, with or without `--debug`) logs `config invalid — running idle; fix … and restart the agent` and stays up idle with zero rules (`ScreenTransitConfig.empty`), exactly like the empty-rules case. This is deliberate: launchd runs the daemon under unconditional `KeepAlive` (see the launchd section), so an `exit(1)` on a bad config would respawn every ~10 s in a permanent crash loop that spams the log; an idle daemon with one clear ERROR line is diagnosable and self-heals on the next restart after the config is fixed.
 
 ### EventSource.swift
 
@@ -334,6 +334,8 @@ Logs land at `/opt/homebrew/var/log/screen-transit/stderr.log` (and the dated `~
 ```
 
 `deploy.sh` refuses to run when a Homebrew install is detected — the two register under different labels and would otherwise run concurrently, racing on every Bluetooth event. To switch installations, uninstall one before installing the other.
+
+**Edge case — bad config under `KeepAlive`:** both install flavours set `KeepAlive=true`, so launchd respawns the daemon whenever it exits. If daemon mode reacted to an unloadable config with `exit(1)`, that respawn would become a ~10 s crash loop that floods the log. Daemon mode therefore logs the descriptive error plus `config invalid — running idle` and stays up idle with zero rules instead of exiting (see §Config.swift). The daemon picks up a corrected config on the next `launchctl kickstart`/restart.
 
 ## Build, Install, Run
 
