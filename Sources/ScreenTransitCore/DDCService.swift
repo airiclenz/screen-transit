@@ -30,11 +30,32 @@ public struct DDCService {
         while true {
             let service = IOIteratorNext(iterator)
             guard service != IO_OBJECT_NULL else { break }
-            count += 1
+            if isExternalDisplay(service) {
+                count += 1
+            }
             IOObjectRelease(service)
         }
 
         return count
+    }
+
+    // -------------------------------------------------------------------------
+    /// Reports whether a matched `DCPAVServiceProxy` belongs to an external
+    /// display. The `Location` property ("External" / "Embedded") lives on an
+    /// ancestor of the proxy node, so — like m1ddc — we search recursively up
+    /// the IOService plane's parents. Non-external (e.g. the embedded MacBook
+    /// panel) proxies are excluded so display numbering matches m1ddc.
+    private func isExternalDisplay(_ service: io_service_t) -> Bool {
+        guard let location = IORegistryEntrySearchCFProperty(
+            service,
+            kIOServicePlane,
+            "Location" as CFString,
+            kCFAllocatorDefault,
+            IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents)
+        ) as? String else {
+            return false
+        }
+        return location == "External"
     }
 
     // -------------------------------------------------------------------------
@@ -99,6 +120,11 @@ public struct DDCService {
             let service = IOIteratorNext(iterator)
             guard service != IO_OBJECT_NULL else { break }
 
+            guard isExternalDisplay(service) else {
+                IOObjectRelease(service)
+                continue
+            }
+
             count += 1
             if count == index {
                 Log.debug(
@@ -112,7 +138,7 @@ public struct DDCService {
 
         Log.debug(
             "Display index \(index) not found "
-                + "(only \(count) display(s) available)"
+                + "(only \(count) external display(s) available)"
         )
 
         return nil

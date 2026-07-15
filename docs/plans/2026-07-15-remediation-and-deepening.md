@@ -595,9 +595,25 @@ against the current file.
 **Acceptance:** poll-transition tests pass with no Timer and no IOBluetooth; the
 `EventSource` protocol has `stop()`; CONTEXT.md gained the term.
 
-## 11. Filter display enumeration to `Location == "External"`
+## 11. Filter display enumeration to `Location == "External"` — ✅ DONE (2026-07-15)
 
 Depends on item 1.
+
+NOTES (2026-07-15): Step-4 machine check — this host (Mac15,13, macOS 26.5.2, no
+external display attached) shows ZERO `DCPAVServiceProxy` entries, not the single
+`Embedded` the review observed; `ioreg -r -c DCPAVServiceProxy -l | grep Location`
+returns 0 lines, confirming `Location` lives on an ancestor node (many
+`External`/`Embedded` `Location` props exist elsewhere in the IOService plane), which
+is why the filter searches recursively up parents (m1ddc options
+`kIORegistryIterateRecursively | kIORegistryIterateParents`, `kIOServicePlane`,
+key "Location"). `--list-displays` → "No external displays found" (0), matching the
+expected count — the fix demonstrating itself. Swift imports
+`IORegistryEntrySearchCFProperty` (CF_RETURNS_RETAINED) as a managed return, so
+`as? String` is ARC-managed with no leak; no test added — the enumeration is
+IOKit-bound and unit-untestable (as with item 10's IOBluetooth path), so coverage is
+manual checklist entry 2. Minor wording: `getDisplayService`'s not-found debug log
+now reads "only N external display(s) available" (was "display(s)") to match the
+now-filtered count.
 
 **Source:** code review High (Intent) — "Display enumeration counts embedded panels,
 breaking the documented m1ddc display-number parity" (`DDCService.swift:13,93`;
