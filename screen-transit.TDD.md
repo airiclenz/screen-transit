@@ -244,7 +244,11 @@ The class is kept alive by a strong reference in `main.swift`. `IOBluetoothUserN
 Owns the config and the set of event sources. Implements `EventSourceDelegate`:
 
 - For each incoming `(source, trigger, identifier)`, scans `config.rules` and computes `rule.source == source.sourceType && rule.deviceIdentifier == identifier && rule.trigger == trigger`. All matching rules are scheduled.
-- `scheduleSwitch(rule:)` cancels any pending `DispatchWorkItem` keyed by `rule.name`, then schedules a new one on the main queue with `deadline: .now() + config.delay`. The work item calls `DDCService.setInput(display:inputCode:)` and logs the outcome. Cancellation gives reconnection-storm protection: a disconnect immediately followed by a reconnect within the delay window collapses to a single net action (the latest one).
+- `scheduleSwitch(rule:)` cancels any pending `DispatchWorkItem` keyed by `rule.name`, then schedules a new one through the Delay Scheduler with `config.delay`. The work item calls the Input Switching seam (`InputSwitching.setInput(display:inputCode:)`) and logs the outcome. Cancellation gives reconnection-storm protection: a disconnect immediately followed by a reconnect within the delay window collapses to a single net action (the latest one).
+
+The orchestrator depends on two injected seams rather than concrete infrastructure, so its debounce logic is testable without hardware or a run loop:
+
+- `init(config:inputSwitcher:scheduler:)` takes an **Input Switching** collaborator (`InputSwitching`, a protocol with `setInput(display:inputCode:) -> Bool`) and a **Delay Scheduler** (`DelayScheduler`, with `schedule(after:execute:)`). `DDCService` is the production `InputSwitching` conformer; `MainQueueDelayScheduler` (the default argument) is the production `DelayScheduler`, deferring work on the main queue. Tests inject a recording input switcher and a manual scheduler that fire pending work by hand, so a matching event's Input Switch is observable deterministically with no sleeps.
 
 ### DDCService.swift
 

@@ -429,7 +429,7 @@ byte-identity check.
 **Acceptance:** DDCPacket tests pass; `DDCService` compiles against them; `getInput`
 gone; no IOKit imports in `DDCPacket.swift`.
 
-## 8. Cut the Input Switching and Delay Scheduler seams
+## 8. Cut the Input Switching and Delay Scheduler seams — ✅ DONE (2026-07-15)
 
 Depends on items 1 and 7.
 

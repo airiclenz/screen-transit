@@ -1,5 +1,18 @@
 import Foundation
 
+// -----------------------------------------------------------------------------
+/// Input Switching: the capability of switching a display to an input. Abstracts
+/// the DDC/CI I2C traffic behind a protocol so the Switch Orchestrator can be
+/// exercised with a recording fake instead of real hardware. `DDCService` is the
+/// production conformer.
+public protocol InputSwitching {
+
+    // -------------------------------------------------------------------------
+    /// Switches the given display to the requested input code. Returns true on
+    /// success, false on failure.
+    func setInput(display: Int, inputCode: Int) -> Bool
+}
+
 public class SwitchOrchestrator: EventSourceDelegate {
 
     // =========================================================================
@@ -7,8 +20,13 @@ public class SwitchOrchestrator: EventSourceDelegate {
     private let config: ScreenTransitConfig
 
     // =========================================================================
-    /// Service for sending DDC/CI commands to displays.
-    private let ddcService: DDCService
+    /// Input Switching seam used to switch a display's input.
+    private let inputSwitcher: InputSwitching
+
+    // =========================================================================
+    /// Delay Scheduler seam through which a matching Input Switch is deferred by
+    /// the Delay Window before it reaches Input Switching.
+    private let scheduler: DelayScheduler
 
     // =========================================================================
     /// Active event sources being monitored.
@@ -19,10 +37,16 @@ public class SwitchOrchestrator: EventSourceDelegate {
     private var pendingWork: [String: DispatchWorkItem] = [:]
 
     // -------------------------------------------------------------------------
-    /// Creates an orchestrator with the given configuration and DDC service.
-    public init(config: ScreenTransitConfig, ddcService: DDCService) {
+    /// Creates an orchestrator with the given configuration, Input Switching
+    /// seam, and Delay Scheduler.
+    public init(
+        config: ScreenTransitConfig,
+        inputSwitcher: InputSwitching,
+        scheduler: DelayScheduler = MainQueueDelayScheduler()
+    ) {
         self.config = config
-        self.ddcService = ddcService
+        self.inputSwitcher = inputSwitcher
+        self.scheduler = scheduler
     }
 
     // -------------------------------------------------------------------------
@@ -84,7 +108,7 @@ public class SwitchOrchestrator: EventSourceDelegate {
                     + "→ display \(rule.display), input \(rule.input)"
             )
 
-            let isSuccessful = self.ddcService.setInput(
+            let isSuccessful = self.inputSwitcher.setInput(
                 display: rule.display,
                 inputCode: rule.input
             )
@@ -100,9 +124,6 @@ public class SwitchOrchestrator: EventSourceDelegate {
 
         pendingWork[rule.name] = work
 
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + config.delay,
-            execute: work
-        )
+        scheduler.schedule(after: config.delay, execute: work)
     }
 }

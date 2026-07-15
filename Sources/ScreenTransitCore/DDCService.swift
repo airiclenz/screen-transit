@@ -331,3 +331,8 @@ public struct DDCService {
         return isSuccessful
     }
 }
+
+// -----------------------------------------------------------------------------
+/// `DDCService` is the production Input Switching seam: its `setInput` already
+/// matches the protocol, so conformance needs no additional members.
+extension DDCService: InputSwitching {}

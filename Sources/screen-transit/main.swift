@@ -129,7 +129,7 @@ Log.debug("Display count: \(ddcService.getDisplayCount())")
 
 let orchestrator = SwitchOrchestrator(
     config: config,
-    ddcService: ddcService
+    inputSwitcher: ddcService
 )
 
 let bluetoothDisconnectIdentifiers = Set(
