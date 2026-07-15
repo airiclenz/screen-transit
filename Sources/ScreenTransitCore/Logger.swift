@@ -1,10 +1,10 @@
 import Foundation
 
-enum Log {
+public enum Log {
 
     // =========================================================================
     /// Controls whether debug-level messages are emitted.
-    static var isDebugEnabled = false
+    public static var isDebugEnabled = false
 
     // =========================================================================
     /// Directory for daily log files.
@@ -43,20 +43,20 @@ enum Log {
 
     // -------------------------------------------------------------------------
     /// Writes a timestamped debug message when debug mode is active.
-    static func debug(_ message: String) {
+    public static func debug(_ message: String) {
         guard isDebugEnabled else { return }
         log("DEBUG", message)
     }
 
     // -------------------------------------------------------------------------
     /// Writes a timestamped informational message.
-    static func info(_ message: String) {
+    public static func info(_ message: String) {
         log("INFO", message)
     }
 
     // -------------------------------------------------------------------------
     /// Writes a timestamped error message.
-    static func error(_ message: String) {
+    public static func error(_ message: String) {
         log("ERROR", message)
     }
 

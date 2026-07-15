@@ -1,15 +1,15 @@
 import IOBluetooth
 import Foundation
 
-class BluetoothEventSource: NSObject, EventSource {
+public class BluetoothEventSource: NSObject, EventSource {
 
     // =========================================================================
     /// Identifies this source as "bluetooth" for rule matching.
-    let sourceType = "bluetooth"
+    public let sourceType = "bluetooth"
 
     // =========================================================================
     /// Delegate that receives connect and disconnect events.
-    weak var delegate: EventSourceDelegate?
+    public weak var delegate: EventSourceDelegate?
 
     // =========================================================================
     /// Device identifiers (normalised MACs) that need disconnect monitoring.
@@ -37,7 +37,7 @@ class BluetoothEventSource: NSObject, EventSource {
 
     // -------------------------------------------------------------------------
     /// Creates a source that monitors Bluetooth events for the given identifiers.
-    init(disconnectIdentifiers: Set<String>) {
+    public init(disconnectIdentifiers: Set<String>) {
         self.disconnectIdentifiers = disconnectIdentifiers
         super.init()
     }
@@ -46,7 +46,7 @@ class BluetoothEventSource: NSObject, EventSource {
     /// Registers for global Bluetooth connect notifications and starts polling
     /// for disconnects. Polling is only enabled when at least one rule needs
     /// disconnect tracking.
-    func start() {
+    public func start() {
         connectNotification = IOBluetoothDevice.register(
             forConnectNotifications: self,
             selector: #selector(deviceDidConnect(_:device:))

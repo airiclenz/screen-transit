@@ -1,0 +1,2 @@
+// Auto-generated from VERSION by build.sh — do not edit manually.
+let appVersion = "0.4.7"

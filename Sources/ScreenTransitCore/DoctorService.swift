@@ -1,6 +1,6 @@
 import Foundation
 
-enum DoctorService {
+public enum DoctorService {
 
     // =========================================================================
     private static let legacyBinary = "/usr/local/bin/screen-transit"
@@ -19,7 +19,7 @@ enum DoctorService {
     // -------------------------------------------------------------------------
     /// Runs the doctor diagnostics and prints results to stdout.
     /// Exits the process with code 1 if any conflicts are found, 0 otherwise.
-    static func run() -> Never {
+    public static func run() -> Never {
         let manager = FileManager.default
         let legacyBinExists = manager.fileExists(atPath: legacyBinary)
         let brewBinExists = manager.fileExists(atPath: brewBinary)

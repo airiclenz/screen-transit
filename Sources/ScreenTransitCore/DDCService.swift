@@ -4,11 +4,16 @@ import IOKit
 // Swift cannot import the RTLD_DEFAULT C macro ((void *) -2)
 private let rtldDefault = UnsafeMutableRawPointer(bitPattern: -2)
 
-struct DDCService {
+public struct DDCService {
+
+    // -------------------------------------------------------------------------
+    /// Creates a DDC service. Stateless — all state lives in IOKit handles
+    /// opened per call.
+    public init() {}
 
     // -------------------------------------------------------------------------
     /// Returns the number of external displays found via IOKit.
-    func getDisplayCount() -> Int {
+    public func getDisplayCount() -> Int {
         var iterator = io_iterator_t()
         let matching = IOServiceMatching("DCPAVServiceProxy")
 
@@ -35,7 +40,7 @@ struct DDCService {
     // -------------------------------------------------------------------------
     /// Sends a DDC/CI input-switch command to the specified display.
     /// Skips the write if the display already reports the requested input.
-    func setInput(display: Int, inputCode: Int) -> Bool {
+    public func setInput(display: Int, inputCode: Int) -> Bool {
         Log.debug(
             "DDC setInput: display=\(display) inputCode=\(inputCode)"
         )

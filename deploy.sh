@@ -37,8 +37,15 @@ fi
 
 sudo -v
 
-echo "// Auto-generated from VERSION by build.sh — do not edit manually." > "$SCRIPT_DIR/Sources/screen-transit/Version.swift"
-echo "let appVersion = \"$VERSION\"" >> "$SCRIPT_DIR/Sources/screen-transit/Version.swift"
+# Refresh the committed Version.swift from VERSION, but only when the content
+# differs — an unconditional rewrite would dirty the git tree on every build.
+VERSION_FILE="$SCRIPT_DIR/Sources/screen-transit/Version.swift"
+VERSION_CONTENT="// Auto-generated from VERSION by build.sh — do not edit manually.
+let appVersion = \"$VERSION\""
+
+if [ "$(cat "$VERSION_FILE" 2>/dev/null)" != "$VERSION_CONTENT" ]; then
+    printf '%s\n' "$VERSION_CONTENT" > "$VERSION_FILE"
+fi
 
 echo "==> Building $BINARY_NAME v$VERSION (release)..."
 swift build -c release --package-path "$SCRIPT_DIR"

@@ -1,7 +1,7 @@
 import Foundation
 import Darwin
 
-enum InitService {
+public enum InitService {
 
     // =========================================================================
     private static let configRelativePath = ".config/screen-transit/config.yaml"
@@ -59,7 +59,7 @@ enum InitService {
     /// cert(s) first — used to recover from a stale cert that triggers a
     /// "codesign wants to access key" popup on every brew upgrade.
     /// Exits 0 on success, non-zero on failure.
-    static func run() -> Never {
+    public static func run() -> Never {
         let isReset = CommandLine.arguments.contains("--reset")
 
         print("screen-transit init\(isReset ? " (reset)" : "")")

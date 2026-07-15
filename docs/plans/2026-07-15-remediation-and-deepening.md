@@ -88,7 +88,7 @@ These cannot be verified by an agent and must be confirmed by the user on real h
 
 ---
 
-## 1. Split the package into ScreenTransitCore + executable, add the test target, make fresh clones build
+## 1. Split the package into ScreenTransitCore + executable, add the test target, make fresh clones build — ✅ DONE (2026-07-15)
 
 **Source:** architecture review candidate 1 (Strong); code review High — "Fresh clone
 does not compile: Version.swift is generated, gitignored, and has no fallback"

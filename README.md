@@ -201,7 +201,16 @@ When run without flags, it loads the config, registers for Bluetooth connect not
 git clone https://github.com/airiclenz/screen-transit.git
 cd screen-transit
 swift build
+swift test
 swift run screen-transit --debug
 ```
 
-Version is managed via the `VERSION` file at the project root. `build.sh` and `deploy.sh` inject it into `Sources/screen-transit/Version.swift` at build time.
+Both `swift build` and `swift test` work from a fresh clone — no setup script required. Running the tests needs a full Xcode install (the Command Line Tools alone lack XCTest).
+
+The package is split into two targets plus tests:
+
+- `Sources/ScreenTransitCore/` — library target with all logic (config, event sources, orchestration, DDC).
+- `Sources/screen-transit/` — thin executable: `main.swift` (CLI dispatch) and `Version.swift`.
+- `Tests/ScreenTransitCoreTests/` — XCTest suite against `ScreenTransitCore`.
+
+Version is managed via the `VERSION` file at the project root. `Sources/screen-transit/Version.swift` is committed so fresh clones build; `build.sh` and `deploy.sh` regenerate it from `VERSION` only when the content differs.

@@ -1,4 +1,5 @@
 import Foundation
+import ScreenTransitCore
 
 let arguments = CommandLine.arguments
 

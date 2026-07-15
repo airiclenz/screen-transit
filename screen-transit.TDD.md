@@ -5,7 +5,7 @@
 
 A lightweight Swift CLI daemon that watches Bluetooth device connect/disconnect events via `IOBluetooth` and sends DDC/CI input-switch commands directly to external displays via IOKit. Runs as a launchd user agent with no GUI and no external runtime dependencies.
 
-This document describes the architecture and the non-obvious decisions behind it. The source under `Sources/screen-transit/` is the authoritative reference for implementation detail.
+This document describes the architecture and the non-obvious decisions behind it. The source under `Sources/ScreenTransitCore/` (library) and `Sources/screen-transit/` (executable) is the authoritative reference for implementation detail.
 
 ## Architecture
 
@@ -120,7 +120,7 @@ The YAML parser is hand-rolled (line-based, indentation-aware, supports `#` comm
 screen-transit/
 ├── Package.swift
 ├── VERSION
-├── build.sh                          # writes Version.swift, swift build -c release
+├── build.sh                          # refreshes Version.swift if stale, swift build -c release
 ├── deploy.sh                         # source install path
 ├── uninstall.sh                      # remove binary, plist, optional config/cert
 ├── screen-transit-signing.sh         # create cert (if missing) and codesign binary
@@ -128,22 +128,26 @@ screen-transit/
 │   └── com.screen-transit.agent.plist  # template for deploy.sh installs
 ├── config/
 │   └── ...                           # example configs (not packaged)
-└── Sources/
-    └── screen-transit/
-        ├── main.swift                  # CLI dispatch + run-loop entry
-        ├── Version.swift               # generated, holds appVersion
-        ├── Config.swift                # ScreenTransitConfig + ConfigLoader
-        ├── EventSource.swift           # protocol + Trigger enum + delegate
-        ├── BluetoothEventSource.swift  # IOBluetooth source (connect + poll)
-        ├── SwitchOrchestrator.swift    # event → rule matching + debouncing
-        ├── DDCService.swift            # DCPAVServiceProxy + IOAVService I2C
-        ├── MACAddress.swift            # normalise() / isValid()
-        ├── Logger.swift                # timestamped stderr + dated file log
-        ├── InitService.swift           # --init / --init --reset
-        └── DoctorService.swift         # --doctor
+├── Sources/
+│   ├── ScreenTransitCore/            # library target — all logic
+│   │   ├── Config.swift                # ScreenTransitConfig + ConfigLoader
+│   │   ├── EventSource.swift           # protocol + Trigger enum + delegate
+│   │   ├── BluetoothEventSource.swift  # IOBluetooth source (connect + poll)
+│   │   ├── SwitchOrchestrator.swift    # event → rule matching + debouncing
+│   │   ├── DDCService.swift            # DCPAVServiceProxy + IOAVService I2C
+│   │   ├── MACAddress.swift            # normalise() / isValid()
+│   │   ├── Logger.swift                # timestamped stderr + dated file log
+│   │   ├── InitService.swift           # --init / --init --reset
+│   │   └── DoctorService.swift         # --doctor
+│   └── screen-transit/               # thin executable target
+│       ├── main.swift                  # CLI dispatch + run-loop entry
+│       └── Version.swift               # committed, holds appVersion
+└── Tests/
+    └── ScreenTransitCoreTests/       # XCTest suite (@testable import)
+        └── MACAddressTests.swift
 ```
 
-`Package.swift` is minimal:
+`Package.swift` declares a library target, a thin executable, and a test target. Both `swift build` and `swift test` work from a fresh clone:
 
 ```swift
 // swift-tools-version: 5.9
@@ -153,16 +157,28 @@ let package = Package(
     name: "screen-transit",
     platforms: [.macOS(.v12)],
     targets: [
-        .executableTarget(
-            name: "screen-transit",
-            path: "Sources/screen-transit",
+        .target(
+            name: "ScreenTransitCore",
+            path: "Sources/ScreenTransitCore",
             linkerSettings: [
                 .linkedFramework("IOBluetooth")
             ]
+        ),
+        .executableTarget(
+            name: "screen-transit",
+            dependencies: ["ScreenTransitCore"],
+            path: "Sources/screen-transit"
+        ),
+        .testTarget(
+            name: "ScreenTransitCoreTests",
+            dependencies: ["ScreenTransitCore"],
+            path: "Tests/ScreenTransitCoreTests"
         )
     ]
 )
 ```
+
+The binary name stays `screen-transit` — Homebrew and launchd depend on it. `Version.swift` is committed with the current `VERSION` content; `build.sh` and `deploy.sh` rewrite it only when the content differs, so ordinary builds never dirty the tree.
 
 No SPM dependencies. YAML parsing is in-tree. DDC/CI is native via IOKit.
 
@@ -309,7 +325,7 @@ Logs land at `/opt/homebrew/var/log/screen-transit/stderr.log` (and the dated `~
 ## Build, Install, Run
 
 ```bash
-# Build (writes Version.swift from VERSION first)
+# Build (refreshes Version.swift from VERSION when stale)
 ./build.sh
 
 # Source install

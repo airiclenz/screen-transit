@@ -1,6 +1,6 @@
 import Foundation
 
-protocol EventSourceDelegate: AnyObject {
+public protocol EventSourceDelegate: AnyObject {
 
     // -------------------------------------------------------------------------
     /// Notifies the delegate that a device event was detected.
@@ -11,7 +11,7 @@ protocol EventSourceDelegate: AnyObject {
     )
 }
 
-protocol EventSource: AnyObject {
+public protocol EventSource: AnyObject {
 
     // =========================================================================
     /// Identifier for the type of events this source monitors (e.g. "bluetooth").

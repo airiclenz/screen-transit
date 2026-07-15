@@ -1,6 +1,6 @@
 import Foundation
 
-class SwitchOrchestrator: EventSourceDelegate {
+public class SwitchOrchestrator: EventSourceDelegate {
 
     // =========================================================================
     /// Loaded application configuration with delay and switch rules.
@@ -20,14 +20,14 @@ class SwitchOrchestrator: EventSourceDelegate {
 
     // -------------------------------------------------------------------------
     /// Creates an orchestrator with the given configuration and DDC service.
-    init(config: ScreenTransitConfig, ddcService: DDCService) {
+    public init(config: ScreenTransitConfig, ddcService: DDCService) {
         self.config = config
         self.ddcService = ddcService
     }
 
     // -------------------------------------------------------------------------
     /// Registers an event source and begins monitoring its events.
-    func addEventSource(_ source: EventSource) {
+    public func addEventSource(_ source: EventSource) {
         source.delegate = self
         eventSources.append(source)
         source.start()
@@ -35,7 +35,7 @@ class SwitchOrchestrator: EventSourceDelegate {
 
     // -------------------------------------------------------------------------
     /// Matches an incoming event against configured rules and schedules DDC commands.
-    func eventSource(
+    public func eventSource(
         _ source: EventSource,
         didDetect trigger: SwitchRule.Trigger,
         forDevice identifier: String

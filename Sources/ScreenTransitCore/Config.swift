@@ -1,6 +1,6 @@
 import Foundation
 
-struct ScreenTransitConfig {
+public struct ScreenTransitConfig {
 
     // =========================================================================
     /// Seconds to wait before executing a DDC/CI command after a trigger event.
@@ -8,46 +8,46 @@ struct ScreenTransitConfig {
 
     // =========================================================================
     /// Ordered list of rules that map trigger events to display input switches.
-    let rules: [SwitchRule]
+    public let rules: [SwitchRule]
 }
 
-struct SwitchRule {
+public struct SwitchRule {
 
     // =========================================================================
     /// Human-readable label for this rule, used in log output.
-    let name: String
+    public let name: String
 
     // =========================================================================
     /// Event source type that this rule responds to (e.g. "bluetooth").
-    let source: String
+    public let source: String
 
     // =========================================================================
     /// Source-specific device identifier (MAC address for Bluetooth).
-    let deviceIdentifier: String
+    public let deviceIdentifier: String
 
     // =========================================================================
     /// Target display number as reported by m1ddc display list (1-based).
-    let display: Int
+    public let display: Int
 
     // =========================================================================
     /// DDC/CI VCP 0x60 input source code to switch to.
-    let input: Int
+    public let input: Int
 
     // =========================================================================
     /// Whether this rule fires on device connect or disconnect.
-    let trigger: Trigger
+    public let trigger: Trigger
 
-    enum Trigger: String {
+    public enum Trigger: String {
         case connect
         case disconnect
     }
 }
 
-enum ConfigLoader {
+public enum ConfigLoader {
 
     // -------------------------------------------------------------------------
     /// Reads, parses, and validates a YAML configuration file at the given path.
-    static func load(from path: URL) -> ScreenTransitConfig? {
+    public static func load(from path: URL) -> ScreenTransitConfig? {
         guard let content = try? String(
             contentsOf: path,
             encoding: .utf8

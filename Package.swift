@@ -6,12 +6,22 @@ let package = Package(
     name: "screen-transit",
     platforms: [.macOS(.v12)],
     targets: [
-        .executableTarget(
-            name: "screen-transit",
-            path: "Sources/screen-transit",
+        .target(
+            name: "ScreenTransitCore",
+            path: "Sources/ScreenTransitCore",
             linkerSettings: [
                 .linkedFramework("IOBluetooth")
             ]
+        ),
+        .executableTarget(
+            name: "screen-transit",
+            dependencies: ["ScreenTransitCore"],
+            path: "Sources/screen-transit"
+        ),
+        .testTarget(
+            name: "ScreenTransitCoreTests",
+            dependencies: ["ScreenTransitCore"],
+            path: "Tests/ScreenTransitCoreTests"
         )
     ]
 )
