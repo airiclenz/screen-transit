@@ -146,9 +146,17 @@ round confirmed `git log --follow` shows the moves as renames.
 **Acceptance:** all Verify commands pass; the nine core source files live under
 `Sources/ScreenTransitCore/`; `git log --follow` shows renames, not delete+add.
 
-## 2. Single-source the version via a SwiftPM build-tool plugin
+## 2. Single-source the version via a SwiftPM build-tool plugin — ✅ DONE (2026-07-15)
 
 Depends on item 1.
+
+NOTES (2026-07-15): The item's Docs bullet names only the README, but item 1 had
+left stale "Version.swift is committed / build.sh & deploy.sh rewrite it" claims in
+`screen-transit.TDD.md` (file tree, Package.swift excerpt, prose, build snippet).
+Per the plan's doc-ownership convention (a doc amendment belongs to the item that
+changes the behavior it describes) these were corrected here alongside the README.
+Also: the shell-comment wording in build.sh/deploy.sh avoids the literal string
+"Version.swift" so the `grep -c "Version.swift"` gate returns 0.
 
 **Source:** architecture review candidate 1 (version knowledge leaves the shell
 scripts); code review High (the stale-version half of the Version.swift finding).

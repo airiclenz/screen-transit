@@ -16,7 +16,13 @@ let package = Package(
         .executableTarget(
             name: "screen-transit",
             dependencies: ["ScreenTransitCore"],
-            path: "Sources/screen-transit"
+            path: "Sources/screen-transit",
+            plugins: ["GenerateVersion"]
+        ),
+        .plugin(
+            name: "GenerateVersion",
+            capability: .buildTool(),
+            path: "Plugins/GenerateVersion"
         ),
         .testTarget(
             name: "ScreenTransitCoreTests",
