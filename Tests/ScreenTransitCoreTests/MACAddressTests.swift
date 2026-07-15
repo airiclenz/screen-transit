@@ -1,7 +1,7 @@
 import XCTest
 @testable import ScreenTransitCore
 
-final class MACAddressTests: XCTestCase {
+final class MACAddressTests: CoreTestCase {
 
     // -------------------------------------------------------------------------
     /// The radio reports dash-separated lowercase addresses while Rules store

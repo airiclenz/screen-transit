@@ -35,6 +35,13 @@ public class BluetoothEventSource: NSObject, EventSource {
     /// without measurable CPU cost.
     private let pollInterval: TimeInterval = 1.0
 
+    // =========================================================================
+    /// Upper bound on a logged Bluetooth device name. Names are attacker-
+    /// controlled — any nearby radio can advertise up to ~248 bytes — so the
+    /// interpolated value is capped here to bound the log line. Control
+    /// characters within it are additionally escaped by the Logger sink seam.
+    private let maxLoggedNameLength = 64
+
     // -------------------------------------------------------------------------
     /// Creates a source that monitors Bluetooth events for the given identifiers.
     public init(disconnectIdentifiers: Set<String>) {
@@ -75,7 +82,7 @@ public class BluetoothEventSource: NSObject, EventSource {
         }
 
         let identifier = MACAddress.normalise(rawAddress)
-        let deviceName = device.name ?? "unknown"
+        let deviceName = String((device.name ?? "unknown").prefix(maxLoggedNameLength))
         Log.info("Bluetooth device connected: \(identifier)")
         Log.debug(
             "Bluetooth connect detail: mac=\(identifier) "

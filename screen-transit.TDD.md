@@ -268,7 +268,9 @@ IOServiceMatching("DCPAVServiceProxy")  →  io_service_t (1-based index)
 
 ### Logger.swift
 
-`Log.debug` / `Log.info` / `Log.error` write ISO-8601-timestamped lines to **both** stderr (visible via `launchctl print … stderr path`) and `~/Library/Logs/screen-transit/YYYY-MM-DD.log` (rotated daily by filename, never trimmed). `Log.isDebugEnabled` is set from `--debug` and suppresses `debug` lines when false.
+`Log.debug` / `Log.info` / `Log.error` write ISO-8601-timestamped lines to **both** stderr (visible via `launchctl print … stderr path`) and `~/Library/Logs/screen-transit/YYYY-MM-DD.log` (rotated daily by filename and **purged after 7 days**, `maxLogAgeDays`). `Log.isDebugEnabled` is set from `--debug` and suppresses `debug` lines when false.
+
+Emission goes through a swappable sink seam: `Log.sink` is a `LogSink` defaulting to the production `FileLogSink` (stderr + dated file + purge); tests install a capture sink so `swift test` never writes to `~/Library/Logs`. Before any sink sees an entry, `Log` sanitizes the message portion — every control character (Unicode scalar `< 0x20` or `0x7F`) becomes a visible `\xHH` escape — so an externally supplied value such as a Bluetooth device name cannot inject a newline (a forged log entry) or a terminal escape sequence against a `tail -f` reader. Device names are additionally capped (64 chars) at the interpolation site in `BluetoothEventSource`.
 
 ### InitService.swift
 

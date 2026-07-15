@@ -186,9 +186,23 @@ one source, no dirty tree, correct even for direct `swift build`.
 **Acceptance:** version prints correctly from a fresh clone with no shell script run;
 `VERSION` is the single source.
 
-## 3. Logger sink seam + Bluetooth device-name sanitization
+## 3. Logger sink seam + Bluetooth device-name sanitization — ✅ DONE (2026-07-15)
 
 Depends on item 1.
+
+NOTES (2026-07-15): The item says "cap interpolated device names at the two call
+sites"; under the v0.4.7 polling design there is exactly ONE radio-supplied
+device-name interpolation — `BluetoothEventSource.deviceDidConnect` (`device.name`,
+capped to 64 here). The code review's second location (`SwitchOrchestrator.swift:43-59`)
+interpolates the normalised MAC identifier and the config-supplied `rule.name`, neither
+of which is a radio-controlled device name, so no cap was added there; the new
+seam-level sanitization escapes control characters in those messages anyway. Deviation
+authorized by the plan precedence rule (codebase reality wins). Also: sanitization is
+done centrally in `Log` before dispatching to the sink (escaping to visible `\xHH`),
+rather than the backup's `Log.sanitized(...)` strip-at-call-site helper, per the item's
+"sanitize at the seam / visible escapes" direction. TDD Logger section also gained a
+sentence documenting the sink seam alongside the required retention fix (doc-ownership
+convention).
 
 **Source:** architecture review candidate 8 (Worth exploring); code review Medium —
 "Bluetooth device names reach terminal-tailed logs unsanitised"
