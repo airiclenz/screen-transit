@@ -32,7 +32,6 @@ if ! security find-identity -p codesigning 2>/dev/null \
         | grep -q "\"$CERT_NAME\""; then
     read -s -p "Login keychain password (for code-signing setup): " KEYCHAIN_PASS
     echo
-    export ST_KEYCHAIN_PASS="$KEYCHAIN_PASS"
 fi
 
 sudo -v
@@ -43,7 +42,11 @@ echo "==> Building $BINARY_NAME v$VERSION (release)..."
 swift build -c release --package-path "$SCRIPT_DIR"
 
 echo "==> Setting up code signing..."
-"$SCRIPT_DIR/screen-transit-signing.sh" "$SCRIPT_DIR/.build/release/$BINARY_NAME"
+# Scope the secret to this single invocation (not `export`ed) so it isn't
+# inherited by the whole deploy.sh child tree (sudo, swift build, plugins).
+ST_KEYCHAIN_PASS="${KEYCHAIN_PASS:-}" \
+    "$SCRIPT_DIR/screen-transit-signing.sh" "$SCRIPT_DIR/.build/release/$BINARY_NAME"
+unset KEYCHAIN_PASS
 
 echo "==> Stopping existing agent..."
 launchctl unload "$PLIST_DEST" 2>/dev/null || true

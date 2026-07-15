@@ -729,9 +729,21 @@ a second run left it byte-identical, printed "Config already exists", and exited
 **Acceptance:** exactly one template string in the repo; deploy.sh delegates to the
 binary; manual checklist entry 3 scheduled.
 
-## 14. Harden the install/signing scripts (secrets + diagnostics)
+## 14. Harden the install/signing scripts (secrets + diagnostics) — ✅ DONE (2026-07-15)
 
 No dependency on other items (shell only) — may run any time.
+
+NOTES (2026-07-15): The `-addext` capability check uses a captured variable +
+here-string (`grep -q -- '-addext' <<<"$openssl_req_help"`) instead of the item's
+literal `openssl req -help 2>&1 | grep -q addext` pipe. The literal pipe returns a
+false negative under this script's `set -o pipefail`: `grep -q` closes the pipe on
+first match and SIGPIPEs `openssl`, so the pipeline's exit status is `openssl`'s
+non-zero (verified empirically on LibreSSL 3.3.6 — `-addext` present yet pipe rc=1).
+This machine's `/usr/bin/openssl` is LibreSSL 3.3.6 and DOES support `-addext`, so the
+guard passes here. The `unlock-keychain` stdin-mode error detection was verified against
+a throwaway keychain: `security -i` propagates exit status (rc 0 correct, rc 51 wrong
+password). The `security import ... -A` step was left unchanged (not named by the item);
+under `set -e` it already aborts on failure.
 
 **Source:** code review High — "Login-keychain password exposed in the process
 listing" (`screen-transit-signing.sh:116,134-138`); Medium — "`ST_KEYCHAIN_PASS`

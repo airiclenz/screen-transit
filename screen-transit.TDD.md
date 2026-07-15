@@ -307,6 +307,8 @@ Reports detectable conflicts that produce "screen-transit is broken" symptoms wi
 - Imports the cert with `-A` (any-app ACL) and sets the keychain partition list to `apple-tool:,apple:,codesign:` so that codesign can use the key non-interactively.
 - Hash-pins the signing identity (`security find-identity ... | awk '{print $2}'`) before calling `codesign -s <hash>`, again to avoid `ambiguous` errors.
 
+The login-keychain password is fed to `security` on stdin (command mode, `security -i <<EOF … EOF`) for both `unlock-keychain` and `set-key-partition-list`, so it never appears in argv / `ps` output. A wrong password aborts the script loudly at the unlock step rather than being swallowed and reported as success, and `deploy.sh` passes the secret scoped to the single signing invocation (never `export`ed to its child tree) and unsets it immediately after.
+
 The identity is local — different on every user's machine. That is intentional: TCC keys Bluetooth permission by the signing identity's hash, so each user grants once and the grant persists across upgrades as long as the same identity continues to sign the binary. There is no shared distribution certificate; this is a deliberate choice to avoid the Apple Developer Program fee. The trade-off is a one-time per-machine keychain password prompt during `--init`.
 
 If a user reports a "codesign wants to access key" popup at `brew upgrade` time, the recovery is `screen-transit --init --reset`, which purges the old cert and creates a fresh one with the partition list set correctly.

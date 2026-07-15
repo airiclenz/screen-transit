@@ -97,23 +97,55 @@ trap 'rm -rf "$TMPDIR_CERT"' EXIT
 
 echo "==> Creating self-signed code-signing certificate..."
 
-/usr/bin/openssl req -x509 -newkey rsa:2048 \
+# `req -addext` marks the cert for code signing (keyUsage/extendedKeyUsage).
+# The LibreSSL shipped with older macOS may lack it — fail with an actionable
+# message rather than emit a cert codesign can't use. (Captured to a variable
+# and matched with a here-string: piping `openssl ... | grep -q` gives a false
+# negative under `set -o pipefail` because grep closes the pipe early.)
+openssl_req_help="$(/usr/bin/openssl req -help 2>&1 || true)"
+if ! grep -q -- '-addext' <<<"$openssl_req_help"; then
+    echo "ERROR: /usr/bin/openssl ($(/usr/bin/openssl version)) lacks 'req -addext'," >&2
+    echo "       which screen-transit needs to mark the certificate for code signing." >&2
+    echo "       Install a newer OpenSSL/LibreSSL (e.g. 'brew install openssl') and retry." >&2
+    exit 1
+fi
+
+# Capture openssl stderr so a failure under `set -euo pipefail` carries a
+# diagnostic instead of aborting the script silently.
+if ! openssl_err=$(/usr/bin/openssl req -x509 -newkey rsa:2048 \
     -keyout "$TMPDIR_CERT/key.pem" \
     -out "$TMPDIR_CERT/cert.pem" \
     -days 3650 -nodes \
     -subj "/CN=$CERT_NAME" \
     -addext "keyUsage=digitalSignature" \
-    -addext "extendedKeyUsage=codeSigning" \
-    2>/dev/null
+    -addext "extendedKeyUsage=codeSigning" 2>&1); then
+    echo "ERROR: openssl req failed to create the certificate:" >&2
+    echo "$openssl_err" >&2
+    exit 1
+fi
 
-/usr/bin/openssl pkcs12 -export \
+if ! openssl_err=$(/usr/bin/openssl pkcs12 -export \
     -out "$TMPDIR_CERT/cert.p12" \
     -inkey "$TMPDIR_CERT/key.pem" \
     -in "$TMPDIR_CERT/cert.pem" \
-    -passout pass:screen-transit-tmp \
-    2>/dev/null
+    -passout pass:screen-transit-tmp 2>&1); then
+    echo "ERROR: openssl pkcs12 export failed:" >&2
+    echo "$openssl_err" >&2
+    exit 1
+fi
 
-security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN" 2>/dev/null || true
+# Unlock the login keychain. The password is fed to `security` on stdin
+# (command mode, `-i`) so it never appears in argv / `ps` output. A wrong
+# password aborts loudly here instead of being swallowed and later reported
+# as "Setup complete".
+if ! security -i <<EOF
+unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
+EOF
+then
+    echo "ERROR: keychain password incorrect — could not unlock the login keychain." >&2
+    echo "       Re-run and enter your macOS login password when prompted." >&2
+    exit 1
+fi
 
 # Two separate access mechanisms control whether codesign can use the key:
 #   1. The ACL (`-A` = "any app, no warning") — short-circuits the key ACL.
@@ -122,20 +154,25 @@ security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN" 2>/dev/null || true
 # Both are set so that fresh installs work, AND so that users with stale
 # keychain state (orphan keys from prior runs) don't hit a runtime
 # "codesign wants to access key" popup.
-# `set-key-partition-list -k "$KEYCHAIN_PASS"` is non-interactive because
-# the password is supplied; only `add-trusted-cert` would trigger a GUI
-# dialog, which we deliberately skip (trust isn't needed for our use case
-# — TCC keys permissions to the signing identity hash regardless of trust).
+# The partition-list password is likewise supplied on stdin (command mode);
+# only `add-trusted-cert` would trigger a GUI dialog, which we deliberately
+# skip (trust isn't needed — TCC keys permissions to the signing identity
+# hash regardless of trust).
 security import "$TMPDIR_CERT/cert.p12" \
     -k "$KEYCHAIN" \
     -P screen-transit-tmp \
     -A
 
-security set-key-partition-list \
-    -S apple-tool:,apple:,codesign: \
-    -s -k "$KEYCHAIN_PASS" \
-    -c "$CERT_NAME" \
-    "$KEYCHAIN" >/dev/null 2>&1 || true
+# A failure here means the partition list wasn't set and codesign would prompt
+# at runtime, so abort loudly rather than silently swallowing it.
+if ! security -i <<EOF
+set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" -c "$CERT_NAME" "$KEYCHAIN"
+EOF
+then
+    echo "ERROR: set-key-partition-list failed — the signing key's partition list" >&2
+    echo "       was not set, so codesign would prompt at runtime. Aborting." >&2
+    exit 1
+fi
 
 if ! security find-certificate -c "$CERT_NAME" >/dev/null 2>&1; then
     echo "ERROR: Certificate was imported but not found."
