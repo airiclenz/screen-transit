@@ -449,7 +449,7 @@ probe_tag() {
   elif [ -z "$out" ]; then
     set_step tag pending "$REMOTE has no tag $1"
   elif printf '%s\n' "$out" | grep -qF "refs/tags/$1^{}"; then
-    set_step tag done "annotated tag $1 on $REMOTE"
+    set_step tag "done" "annotated tag $1 on $REMOTE"
   else
     set_step tag unknown "$1 on $REMOTE is a lightweight tag; a release tag must be annotated"
   fi
@@ -467,7 +467,7 @@ probe_release() {
   elif [ "$out" = true ]; then
     set_step release pending "release $1 is a draft"
   else
-    set_step release done "release $1"
+    set_step release "done" "release $1"
   fi
 }
 
@@ -494,9 +494,9 @@ probe_homebrew() {
   if [ -z "$pinned" ]; then
     set_step homebrew unknown "$FORMULA_PATH has no url to a $PROJECT_REPO tag tarball"
   elif [ "$pinned" = "${1#v}" ]; then
-    set_step homebrew done "formula pins $pinned"
+    set_step homebrew "done" "formula pins $pinned"
   elif [ "$(version_compare "$pinned" "$1")" = 1 ]; then
-    set_step homebrew done "formula pins newer $pinned"
+    set_step homebrew "done" "formula pins newer $pinned"
   else
     set_step homebrew pending "formula pins $pinned, not ${1#v}"
   fi
@@ -977,7 +977,7 @@ cmd_publish() {
   fi
 
   probe_all "$version"
-  if [ "$(step_state tag)" != done ]; then
+  if [ "$(step_state tag)" != "done" ]; then
     check_gate
     gate="$(gate_row)"
     if [ -n "$GATE_FAILURES" ]; then
@@ -989,7 +989,7 @@ cmd_publish() {
         refusals="$(append_line "$refusals" "$VERSION_FILE at HEAD reads \"$head_version\", not ${version#v}: run prepare first")"
       fi
     fi
-  elif [ "$(step_state release)" != done ]; then
+  elif [ "$(step_state release)" != "done" ]; then
     check_tag_ci "$version"
     gate="CI only, the tag is on $REMOTE: $(gate_row)"
     if [ -n "$GATE_FAILURES" ]; then
@@ -1036,8 +1036,8 @@ cmd_publish() {
       return 1
     fi
     case "$step" in
-      smoke) set_step smoke done "passed by this run: no check failed" ;;
-      *) set_step "$step" done "done by this run" ;;
+      smoke) set_step smoke "done" "passed by this run: no check failed" ;;
+      *) set_step "$step" "done" "done by this run" ;;
     esac
   done
   print_publish "$version" "$gate" false
