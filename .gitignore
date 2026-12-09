@@ -5,3 +5,6 @@
 
 # Skill run directories (release notes): scratch output, never committed
 /docs/skill-runs/
+
+# Machine-local Claude Code settings
+/.claude/settings.local.json
