@@ -12,9 +12,8 @@ tested deterministically with a manual scheduler.
 
 - Accepted cost: each Input Switch blocks the main queue for the DDC/CI I/O it
   performs (~100 ms per switch; several simultaneous rules serialise, and an I2C
-  stall against an unresponsive display stalls all event processing). This is the
-  Medium finding in `docs/reviews/code-review-2026-07-15.md` and is accepted, not
-  a bug.
+  stall against an unresponsive display stalls all event processing). A code review
+  on 2026-07-15 rated this Medium; it is accepted, not a bug.
 - Moving Input Switches off the main queue later is a deliberate change, never a
   drive-by: it requires a new `DelayScheduler` adapter **plus** making
   `pendingWork` and the `Log` sink thread-safe. The Delay Scheduler seam exists so

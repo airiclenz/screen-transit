@@ -1,0 +1,6 @@
+---
+title: "Before adding a config key or a YAML library: the parser is hand-rolled and fails the whole load on one bad rule"
+refs: [sources/screen-transit-core/Config.swift#ConfigLoader, tests/screen-transit-core-tests/ConfigTests.swift, Package.swift]
+---
+
+The package has no SPM dependencies on purpose (the Homebrew formula builds it with a plain `swift build`), so the YAML parser is our own, line- and indent-based. It is fail-fast: one invalid rule fails the whole load, and no rule is ever dropped silently. Rejected: a bad trigger, `display` below 1, `input` outside 0–255, a malformed MAC (checked when `source` is `bluetooth`, the default), an unknown `source` (only values in `EventSourceType.all`), duplicate rule names, and tab-indented lines. Accepted: `- name:` items at column 0 under `rules:`, and single- or double-quoted values. `delay` defaults to 1.0 and is clamped to 0–30 s; a non-numeric `delay` silently becomes 1.0. The old key `bluetooth_mac` still works for `device_id`. No anchors, no multi-line strings, no nested rule arrays. Test parsing through the internal `ConfigLoader.parse(String)`; `load(from:)` only reads the file and calls it. A new rule field needs code in `buildRule(from:)` and a test in `ConfigTests`. (the 2026-07-15 remediation plan; the code review of the same day; screen-transit.TDD.md "Config fields", "Config.swift")
