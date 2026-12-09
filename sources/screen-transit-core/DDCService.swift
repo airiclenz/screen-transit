@@ -41,9 +41,10 @@ public struct DDCService {
 
     // -------------------------------------------------------------------------
     /// Reports whether a matched `DCPAVServiceProxy` belongs to an external
-    /// display. The `Location` property ("External" / "Embedded") lives on an
-    /// ancestor of the proxy node, so — like m1ddc — we search recursively up
-    /// the IOService plane's parents. Non-external (e.g. the embedded MacBook
+    /// display. The `Location` property ("External" / "Embedded") may sit on
+    /// the proxy node itself or on an ancestor (it varies by macOS version), so
+    /// — like m1ddc — we search the node and recursively up the IOService
+    /// plane's parents. Non-external (e.g. the embedded MacBook
     /// panel) proxies are excluded so display numbering matches m1ddc.
     private func isExternalDisplay(_ service: io_service_t) -> Bool {
         guard let location = IORegistryEntrySearchCFProperty(

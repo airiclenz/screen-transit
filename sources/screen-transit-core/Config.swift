@@ -153,10 +153,10 @@ public enum ConfigLoader {
 
         guard flushCurrentRule() else { return nil }
 
-        // Reject duplicate rule names at the end of the load. Two rules sharing
-        // a name collide in the Switch Orchestrator's debounce keying and
-        // cancel each other, so a duplicate is a config error — not a rule to
-        // silently keep.
+        // Reject duplicate rule names at the end of the load. A Rule is
+        // identified by its name in every log line, so two rules sharing a
+        // name could not be told apart: a duplicate is a config error — not a
+        // rule to silently keep.
         var seenNames: Set<String> = []
         for rule in rules {
             guard seenNames.insert(rule.name).inserted else {
