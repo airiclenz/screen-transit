@@ -1,9 +1,11 @@
 ---
 title: --doctor and the README miss the sh.brew.screen-transit service label
-status: open
+status: done
 type: bug
 priority: 2
 created: 2026-12-09T14:47:54Z
+closed: 2026-12-09T14:59:03Z
+reason: --doctor accepts sh.brew.screen-transit and homebrew.mxcl.screen-transit; DoctorServiceTests cover both labels for OK and conflict; README, deploy.sh comment and Note one-install-only name both labels
 ---
 
 Homebrew 7 (seen with 7.0.20 on 2026-12-09) loads the service under the launchd label `sh.brew.screen-transit`, from `~/Library/LaunchAgents/sh.brew.screen-transit.plist`. screen-transit only knows the older label `homebrew.mxcl.screen-transit`:

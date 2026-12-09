@@ -15,7 +15,8 @@ SIGNING_SCRIPT="screen-transit-signing.sh"
 VERSION=$(cat "$SCRIPT_DIR/VERSION")
 
 # Refuse to install alongside a Homebrew install — both register LaunchAgents
-# under different labels (homebrew.mxcl.screen-transit vs. com.screen-transit.agent),
+# under different labels (sh.brew.screen-transit, or homebrew.mxcl.screen-transit
+# on Homebrew before 7, vs. com.screen-transit.agent),
 # so launchctl runs both daemons simultaneously and they race on Bluetooth events.
 if command -v brew >/dev/null 2>&1 \
         && brew list --formula 2>/dev/null | grep -q '^screen-transit$'; then

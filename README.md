@@ -166,9 +166,11 @@ If the config is invalid, the daemon logs a descriptive error and runs idle (it 
 ### Reloading after config changes
 
 ```bash
-# Homebrew install (launchd label: homebrew.mxcl.screen-transit):
+# Homebrew install (launchd label: sh.brew.screen-transit on Homebrew 7 and
+# later, homebrew.mxcl.screen-transit on older versions):
 brew services restart screen-transit
-# or equivalently:
+# or equivalently, with the label your Homebrew uses:
+launchctl kickstart -k gui/$(id -u)/sh.brew.screen-transit
 launchctl kickstart -k gui/$(id -u)/homebrew.mxcl.screen-transit
 
 # deploy.sh install (launchd label: com.screen-transit.agent):

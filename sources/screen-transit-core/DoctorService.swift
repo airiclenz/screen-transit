@@ -6,7 +6,12 @@ public enum DoctorService {
     private static let legacyBinary = "/usr/local/bin/screen-transit"
     private static let brewBinary = "/opt/homebrew/bin/screen-transit"
     private static let legacyServiceLabel = "com.screen-transit.agent"
-    private static let brewServiceLabel = "homebrew.mxcl.screen-transit"
+    /// Homebrew 7 loads the service as `sh.brew.<formula>`; older versions
+    /// use `homebrew.mxcl.<formula>`. Both are accepted.
+    static let brewServiceLabels = [
+        "sh.brew.screen-transit",
+        "homebrew.mxcl.screen-transit",
+    ]
 
     private static let legacyPlistPath: String = {
         FileManager.default.homeDirectoryForCurrentUser
@@ -26,7 +31,7 @@ public enum DoctorService {
         let plistExists = manager.fileExists(atPath: legacyPlistPath)
         let loaded = launchctlLoadedLabels()
         let legacyLoaded = loaded.contains(legacyServiceLabel)
-        let brewLoaded = loaded.contains(brewServiceLabel)
+        let brewLoaded = loadedBrewServiceLabel(in: loaded) != nil
 
         print("screen-transit doctor")
         print("=====================")
@@ -88,24 +93,9 @@ public enum DoctorService {
         }
 
         // Loaded services
-        switch (legacyLoaded, brewLoaded) {
-        case (false, false):
-            print("[WARN] No screen-transit launchd service is loaded.")
-        case (true, false):
-            print(
-                "[ OK ] One service loaded: \(legacyServiceLabel)  (deploy.sh)"
-            )
-        case (false, true):
-            print(
-                "[ OK ] One service loaded: \(brewServiceLabel)  (Homebrew)"
-            )
-        case (true, true):
-            print(
-                "[FAIL] Both launchd services are loaded — "
-                    + "they will fight over DDC:"
-            )
-            print("       \(legacyServiceLabel)  (deploy.sh)")
-            print("       \(brewServiceLabel)  (Homebrew)")
+        let services = loadedServicesReport(loadedLabels: loaded)
+        services.lines.forEach { print($0) }
+        if services.isConflict {
             issues += 1
         }
 
@@ -133,6 +123,45 @@ public enum DoctorService {
         }
 
         exit(issues == 0 ? 0 : 1)
+    }
+
+    // -------------------------------------------------------------------------
+    /// Returns the first Homebrew service label found in `labels`, or nil.
+    static func loadedBrewServiceLabel(in labels: Set<String>) -> String? {
+        brewServiceLabels.first { labels.contains($0) }
+    }
+
+    // -------------------------------------------------------------------------
+    /// Builds the "loaded services" lines from the labels `launchctl list`
+    /// reports. `isConflict` is true when the deploy.sh service and a Homebrew
+    /// service are both loaded.
+    static func loadedServicesReport(
+        loadedLabels: Set<String>
+    ) -> (lines: [String], isConflict: Bool) {
+        let legacyLoaded = loadedLabels.contains(legacyServiceLabel)
+        let brewLabel = loadedBrewServiceLabel(in: loadedLabels)
+
+        switch (legacyLoaded, brewLabel) {
+        case (false, nil):
+            return (["[WARN] No screen-transit launchd service is loaded."], false)
+        case (true, nil):
+            return (
+                ["[ OK ] One service loaded: \(legacyServiceLabel)  (deploy.sh)"],
+                false
+            )
+        case (false, let brewLabel?):
+            return (["[ OK ] One service loaded: \(brewLabel)  (Homebrew)"], false)
+        case (true, let brewLabel?):
+            return (
+                [
+                    "[FAIL] Both launchd services are loaded — "
+                        + "they will fight over DDC:",
+                    "       \(legacyServiceLabel)  (deploy.sh)",
+                    "       \(brewLabel)  (Homebrew)",
+                ],
+                true
+            )
+        }
     }
 
     // -------------------------------------------------------------------------
