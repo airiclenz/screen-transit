@@ -8,7 +8,7 @@ let package = Package(
     targets: [
         .target(
             name: "ScreenTransitCore",
-            path: "Sources/ScreenTransitCore",
+            path: "sources/screen-transit-core",
             linkerSettings: [
                 .linkedFramework("IOBluetooth")
             ]
@@ -16,18 +16,18 @@ let package = Package(
         .executableTarget(
             name: "screen-transit",
             dependencies: ["ScreenTransitCore"],
-            path: "Sources/screen-transit",
+            path: "sources/screen-transit",
             plugins: ["GenerateVersion"]
         ),
         .plugin(
             name: "GenerateVersion",
             capability: .buildTool(),
-            path: "Plugins/GenerateVersion"
+            path: "plugins/generate-version"
         ),
         .testTarget(
             name: "ScreenTransitCoreTests",
             dependencies: ["ScreenTransitCore"],
-            path: "Tests/ScreenTransitCoreTests"
+            path: "tests/screen-transit-core-tests"
         )
     ]
 )

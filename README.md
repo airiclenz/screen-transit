@@ -211,8 +211,8 @@ Both `swift build` and `swift test` work from a fresh clone — no setup script 
 
 The package is split into two targets plus tests:
 
-- `Sources/ScreenTransitCore/` — library target with all logic (config, event sources, orchestration, DDC).
-- `Sources/screen-transit/` — thin executable: `main.swift` (CLI dispatch).
-- `Tests/ScreenTransitCoreTests/` — XCTest suite against `ScreenTransitCore`.
+- `sources/screen-transit-core/` — library target with all logic (config, event sources, orchestration, DDC).
+- `sources/screen-transit/` — thin executable: `main.swift` (CLI dispatch).
+- `tests/screen-transit-core-tests/` — XCTest suite against `ScreenTransitCore`.
 
-Version is managed via the `VERSION` file at the project root as the single source of truth. The `GenerateVersion` SwiftPM build-tool plugin (`Plugins/GenerateVersion/`) generates `Version.swift` from `VERSION` into the build directory at build time, so a plain `swift build` picks up the correct version with no shell script and without ever touching the source tree.
+Version is managed via the `VERSION` file at the project root as the single source of truth. The `GenerateVersion` SwiftPM build-tool plugin (`plugins/generate-version/`) generates `Version.swift` from `VERSION` into the build directory at build time, so a plain `swift build` picks up the correct version with no shell script and without ever touching the source tree.

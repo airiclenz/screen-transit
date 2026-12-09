@@ -4,7 +4,7 @@ import PackagePlugin
 /// Generates Version.swift from the VERSION file at the package root so the
 /// version string has a single source of truth. Runs as a build-tool plugin:
 /// the generated file lives in the plugin work directory and is compiled into
-/// the executable target — nothing is written into Sources/ or committed.
+/// the executable target — nothing is written into sources/ or committed.
 @main
 struct GenerateVersion: BuildToolPlugin {
 
