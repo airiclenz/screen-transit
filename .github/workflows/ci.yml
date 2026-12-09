@@ -20,6 +20,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build (release, as the Homebrew formula does)
         run: swift build -c release
+      - name: Check --version prints the VERSION file
+        run: |
+          expected="screen-transit $(tr -d '[:space:]' < VERSION)"
+          actual="$(.build/release/screen-transit --version)"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::--version printed '$actual', expected '$expected'"
+            exit 1
+          fi
       - name: Test
         run: swift test
       - name: Release script tests (macOS's own Bash 3.2)
