@@ -7,6 +7,10 @@ only in the [GitHub releases](https://github.com/airiclenz/screen-transit/releas
 
 ## [Unreleased]
 
+### Fixed
+
+- `screen-transit --doctor` now finds the Homebrew service under the launchd label `sh.brew.screen-transit`, which Homebrew 7 uses, as well as the older `homebrew.mxcl.screen-transit`. Before, it warned that no service was loaded and missed a conflict with a `./deploy.sh` install. The README restart steps now name both labels.
+
 ## [0.5.2] - 2026-12-09
 
 ### Fixed
