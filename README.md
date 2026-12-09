@@ -86,7 +86,7 @@ cd screen-transit
 ./deploy.sh
 ```
 
-The script signs the binary with the same `Screen Transit Local` cert (creating it via `screen-transit-signing.sh` on first run). It refuses to run while a Homebrew install of screen-transit is present, since the two would register competing launchd agents under different labels and race on Bluetooth events. To switch from brew to source, run `brew uninstall airiclenz/tap/screen-transit` first.
+The script signs the binary with the same `Screen Transit Local` cert (creating it via `screen-transit-signing.sh` on first run) and installs `screen-transit-signing.sh` next to the binary, so `screen-transit --init --reset` works on this install too. Because `/usr/local/bin` belongs to root, re-signing there asks for your sudo password; afterwards restart the agent with `launchctl kickstart -k gui/$(id -u)/com.screen-transit.agent`. `uninstall.sh` removes the binary and the signing script. `deploy.sh` refuses to run while a Homebrew install of screen-transit is present, since the two would register competing launchd agents under different labels and race on Bluetooth events. To switch from brew to source, run `brew uninstall airiclenz/tap/screen-transit` first.
 
 ### Manual
 
@@ -95,6 +95,7 @@ git clone https://github.com/airiclenz/screen-transit.git
 cd screen-transit
 ./build.sh
 sudo cp .build/release/screen-transit /usr/local/bin/
+sudo cp screen-transit-signing.sh /usr/local/bin/
 ./screen-transit-signing.sh /usr/local/bin/screen-transit
 ```
 

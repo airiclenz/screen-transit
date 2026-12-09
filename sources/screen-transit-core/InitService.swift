@@ -83,8 +83,13 @@ public enum InitService {
                     + "~/\(configRelativePath)"
             )
             print(
-                "  2. Start the service: "
-                    + "brew services start screen-transit"
+                "  2. Start or restart the service "
+                    + "(use whichever matches your install):"
+            )
+            print("       Homebrew:  brew services restart screen-transit")
+            print(
+                "       deploy.sh: launchctl kickstart -k "
+                    + "gui/$(id -u)/com.screen-transit.agent"
             )
         } else {
             print("Setup finished with errors. See messages above.")

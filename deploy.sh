@@ -10,6 +10,7 @@ PLIST_NAME="com.screen-transit.agent"
 PLIST_SOURCE="$SCRIPT_DIR/launchd/$PLIST_NAME.plist"
 PLIST_DEST="$HOME/Library/LaunchAgents/$PLIST_NAME.plist"
 CERT_NAME="Screen Transit Local"
+SIGNING_SCRIPT="screen-transit-signing.sh"
 
 VERSION=$(cat "$SCRIPT_DIR/VERSION")
 
@@ -45,7 +46,7 @@ echo "==> Setting up code signing..."
 # Scope the secret to this single invocation (not `export`ed) so it isn't
 # inherited by the whole deploy.sh child tree (sudo, swift build, plugins).
 ST_KEYCHAIN_PASS="${KEYCHAIN_PASS:-}" \
-    "$SCRIPT_DIR/screen-transit-signing.sh" "$SCRIPT_DIR/.build/release/$BINARY_NAME"
+    "$SCRIPT_DIR/$SIGNING_SCRIPT" "$SCRIPT_DIR/.build/release/$BINARY_NAME"
 unset KEYCHAIN_PASS
 
 echo "==> Stopping existing agent..."
@@ -55,6 +56,13 @@ echo "==> Installing binary to $INSTALL_DIR/$BINARY_NAME..."
 sudo install -m 755 \
     "$SCRIPT_DIR/.build/release/$BINARY_NAME" \
     "$INSTALL_DIR/$BINARY_NAME"
+
+# `--init` (and `--init --reset`, the fix for a broken signing cert) runs the
+# signing script from the folder of the running binary, so install it there.
+echo "==> Installing $SIGNING_SCRIPT to $INSTALL_DIR..."
+sudo install -m 755 \
+    "$SCRIPT_DIR/$SIGNING_SCRIPT" \
+    "$INSTALL_DIR/$SIGNING_SCRIPT"
 
 if [ ! -f "$CONFIG_FILE" ]; then
     # Single-source the template: the freshly built binary owns the default

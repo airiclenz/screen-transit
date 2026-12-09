@@ -17,6 +17,9 @@ rm -f "$PLIST_DEST"
 echo "==> Removing binary..."
 sudo rm -f "$INSTALL_DIR/$BINARY_NAME"
 
+echo "==> Removing signing script..."
+sudo rm -f "$INSTALL_DIR/screen-transit-signing.sh"
+
 read -p "==> Remove config at $CONFIG_DIR? [y/N] " answer
 if [[ "${answer:-N}" =~ ^[Yy]$ ]]; then
     rm -rf "$CONFIG_DIR"

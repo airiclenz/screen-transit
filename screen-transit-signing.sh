@@ -5,6 +5,21 @@ CERT_NAME="Screen Transit Local"
 KEYCHAIN="${HOME}/Library/Keychains/login.keychain-db"
 BINARY="${1:-}"
 
+# Take the keychain password out of the exported environment at once, so it
+# is not inherited by codesign, sudo or anything else this script runs.
+KEYCHAIN_PASS="${ST_KEYCHAIN_PASS:-}"
+unset ST_KEYCHAIN_PASS
+
+# Temp folders, removed on exit. Both start empty so `set -u` is satisfied
+# on every path, including the one that only signs.
+TMPDIR_CERT=""
+TMPDIR_SIGN=""
+cleanup() {
+    if [ -n "$TMPDIR_CERT" ]; then rm -rf "$TMPDIR_CERT"; fi
+    if [ -n "$TMPDIR_SIGN" ]; then rm -rf "$TMPDIR_SIGN"; fi
+}
+trap cleanup EXIT
+
 # ----- helpers ------------------------------------------------------------
 
 # Count codesigning identities matching CERT_NAME.
@@ -41,12 +56,50 @@ sign_binary() {
         echo "ERROR: No codesigning identity found for $CERT_NAME"
         exit 1
     fi
-    if codesign -s "$hash" -f "$binary" 2>&1; then
-        echo "==> Signed: $binary"
-    else
-        echo "ERROR: codesign failed for $binary."
+    local dir
+    dir="$(dirname "$binary")"
+    if [ -w "$dir" ]; then
+        if codesign -s "$hash" -f "$binary" 2>&1; then
+            echo "==> Signed: $binary"
+        else
+            echo "ERROR: codesign failed for $binary."
+            exit 1
+        fi
+        return
+    fi
+    sign_binary_with_sudo "$binary" "$hash"
+}
+
+# codesign writes a temp file next to the binary and renames it, so it needs
+# write access to the binary's folder. A deploy.sh install lives in the
+# root-owned /usr/local/bin. Sign a copy as this user (the identity is in this
+# user's login keychain, so codesign must not run under sudo), then replace
+# the binary with `sudo install`. The copy keeps the binary's file name:
+# codesign takes the identifier from it, and TCC checks the identifier.
+sign_binary_with_sudo() {
+    local binary="$1"
+    local hash="$2"
+    # `-r /dev/tty` only checks the file mode; opening it shows whether this
+    # process really has a terminal for the sudo prompt.
+    if ! { : </dev/tty; } 2>/dev/null; then
+        echo "ERROR: $(dirname "$binary") is not writable and no terminal is"
+        echo "       available for a sudo prompt. Re-run from a terminal."
         exit 1
     fi
+    TMPDIR_SIGN="$(mktemp -d)"
+    local copy
+    copy="$TMPDIR_SIGN/$(basename "$binary")"
+    cp "$binary" "$copy"
+    if ! codesign -s "$hash" -f "$copy" 2>&1; then
+        echo "ERROR: codesign failed for $copy."
+        exit 1
+    fi
+    echo "==> $(dirname "$binary") is not writable: sudo is needed to replace the binary."
+    if ! sudo install -m 755 "$copy" "$binary"; then
+        echo "ERROR: could not replace $binary with the signed copy."
+        exit 1
+    fi
+    echo "==> Signed: $binary"
 }
 
 # ----- main flow ----------------------------------------------------------
@@ -77,7 +130,6 @@ fi
 # Either no identity, or duplicates — full purge before fresh creation.
 purge_all_certs
 
-KEYCHAIN_PASS="${ST_KEYCHAIN_PASS:-}"
 if [ -z "$KEYCHAIN_PASS" ]; then
     # Read from /dev/tty so `-s` (no-echo) works even when stdin was
     # inherited from a parent process (e.g. `screen-transit --init`).
@@ -93,7 +145,6 @@ if [ -z "$KEYCHAIN_PASS" ]; then
 fi
 
 TMPDIR_CERT="$(mktemp -d)"
-trap 'rm -rf "$TMPDIR_CERT"' EXIT
 
 echo "==> Creating self-signed code-signing certificate..."
 

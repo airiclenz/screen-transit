@@ -7,6 +7,10 @@ only in the [GitHub releases](https://github.com/airiclenz/screen-transit/releas
 
 ## [Unreleased]
 
+### Fixed
+
+- `screen-transit --init` and `--init --reset` now work on a `./deploy.sh` install: `deploy.sh` installs the signing script next to the binary in `/usr/local/bin`, re-signing there asks for your sudo password, and `uninstall.sh` removes the script again. The "Next steps" text after `--init` now shows the restart command for both install kinds.
+
 ## [0.5.0] - 2026-07-17
 
 ### Changed
