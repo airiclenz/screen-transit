@@ -2,3 +2,6 @@
 .build/
 .swiftpm/
 /screen-transit
+
+# Skill run directories (release notes): scratch output, never committed
+/docs/skill-runs/

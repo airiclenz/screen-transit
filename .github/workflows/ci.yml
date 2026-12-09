@@ -1,0 +1,33 @@
+name: CI
+
+# The release gate (`scripts/release.sh status`) requires a successful run of this workflow
+# for the commit a release is cut from: keep the file name ci.yml.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # screen-transit links IOBluetooth and IOKit and runs only on macOS. The test suite needs
+    # XCTest, which comes with Xcode on the runner (Command Line Tools alone lack it).
+    runs-on: macos-latest
+    steps:
+      # Actions are pinned by commit SHA with the release tag in the comment beside it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build (release, as the Homebrew formula does)
+        run: swift build -c release
+      - name: Test
+        run: swift test
+      - name: Release script tests (macOS's own Bash 3.2)
+        run: /bin/bash scripts/release_test.sh
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: shellcheck the release scripts
+        run: shellcheck --severity=warning --external-sources scripts/release.sh scripts/release_test.sh .github/scripts/version-bump.sh

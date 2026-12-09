@@ -216,3 +216,16 @@ The package is split into two targets plus tests:
 - `tests/screen-transit-core-tests/` — XCTest suite against `ScreenTransitCore`.
 
 Version is managed via the `VERSION` file at the project root as the single source of truth. The `GenerateVersion` SwiftPM build-tool plugin (`plugins/generate-version/`) generates `Version.swift` from `VERSION` into the build directory at build time, so a plain `swift build` picks up the correct version with no shell script and without ever touching the source tree.
+
+### Releasing
+
+Every change a user would notice gets a bullet under `## [Unreleased]` in `CHANGELOG.md`, in the same commit. A release is cut with the `release-screen-transit` skill (`.agents/skills/release-screen-transit/`; in Claude Code, `/release-screen-transit`). It drafts the notes, asks for the version and runs `scripts/release.sh`:
+
+```bash
+scripts/release.sh status                 # gate, baseline and publish steps
+scripts/release.sh prepare vX.Y.Z         # two local commits: CHANGELOG rollup, VERSION bump
+scripts/release.sh publish vX.Y.Z --notes-file notes.md [--dry-run]
+scripts/release.sh smoke vX.Y.Z           # check a published release from the outside
+```
+
+CI (`.github/workflows/tag-on-version-bump.yml`) creates the `vX.Y.Z` tag when the `VERSION` bump reaches `main`; never tag by hand. `publish` then creates the GitHub release and points the Homebrew formula in [airiclenz/homebrew-tap](https://github.com/airiclenz/homebrew-tap) at the new tag. The design is in [docs/adr/0002-release-pipeline.md](docs/adr/0002-release-pipeline.md).
