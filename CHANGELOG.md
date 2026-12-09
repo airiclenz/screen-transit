@@ -7,6 +7,8 @@ only in the [GitHub releases](https://github.com/airiclenz/screen-transit/releas
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-09
+
 ### Fixed
 
 - `screen-transit --version`, `--help` and the daemon's start log line show the version number again. In 0.5.1 the version was empty.
