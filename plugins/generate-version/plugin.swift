@@ -18,11 +18,15 @@ struct GenerateVersion: BuildToolPlugin {
         let versionFile = context.package.directory.appending("VERSION")
         let outputFile = context.pluginWorkDirectory.appending("Version.swift")
 
-        // sh -c script: $0 is the VERSION path, $1 the output path. tr strips
-        // the trailing newline so the constant holds the bare version string.
-        let script = "printf '// Auto-generated from VERSION by the "
+        // sh -c script: $0 is the VERSION path, $1 the output path. read takes
+        // the first line without its surrounding whitespace, so the constant
+        // holds the bare version string. No command substitution: the build
+        // system expands a dollar-paren sequence in arguments as its own
+        // build setting and would pass the shell an empty string.
+        let script = "read -r version < \"$0\"; "
+            + "printf '// Auto-generated from VERSION by the "
             + "GenerateVersion plugin — do not edit.\\nlet appVersion = "
-            + "\"%s\"\\n' \"$(tr -d '[:space:]' < \"$0\")\" > \"$1\""
+            + "\"%s\"\\n' \"$version\" > \"$1\""
 
         return [
             .buildCommand(
